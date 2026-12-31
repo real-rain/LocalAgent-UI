@@ -9,14 +9,11 @@
  * Copyright (c) 2026 by realrain, All Rights Reserved. 
  */
 import {
-  ArrowUpRight,
   Download,
   FileJson,
-  Globe,
   Mail,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -24,6 +21,8 @@ import {
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { memo, useRef } from "react";
+import aiSisterIcon from "../../assets/ai-sister.png";
+import blogIcon from "../../assets/blog.png";
 import githubIcon from "../../assets/GitHub.svg";
 import logo from "../../assets/logo.svg";
 import telegramIcon from "../../assets/telegram.svg";
@@ -307,46 +306,6 @@ const AppSidebar = memo(function AppSidebar({
           />
           <span>{t("footer.createdBy")}</span>
         </div>
-        <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-          <a
-            href={BLOG_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={t("footer.blogAria")}
-            title="reallyrain.com"
-            className="liquid-glass-pill group flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-slate-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
-          >
-            <Globe
-              className="size-3.5 shrink-0 text-sky-300"
-              aria-hidden="true"
-            />
-            <span className="min-w-0 flex-1 truncate">{t("footer.blog")}</span>
-            <ArrowUpRight
-              className="size-3 shrink-0 text-slate-500 transition-[color,transform] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-sky-200"
-              aria-hidden="true"
-            />
-          </a>
-          <a
-            href={SISTER_SITE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={t("footer.sisterSiteAria")}
-            title="ai.reallyrain.com"
-            className="liquid-glass-pill group flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-slate-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
-          >
-            <Sparkles
-              className="size-3.5 shrink-0 text-indigo-300"
-              aria-hidden="true"
-            />
-            <span className="min-w-0 flex-1 truncate">
-              {t("footer.sisterSite")}
-            </span>
-            <ArrowUpRight
-              className="size-3 shrink-0 text-slate-500 transition-[color,transform] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-indigo-200"
-              aria-hidden="true"
-            />
-          </a>
-        </div>
         <div className="mt-2 flex items-center gap-1">
           <a
             href="https://github.com/real-rain"
@@ -407,6 +366,44 @@ const AppSidebar = memo(function AppSidebar({
               {t("footer.copyContact", { email: CONTACT_EMAIL })}
             </span>
           </button>
+          <a
+            href={BLOG_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("footer.blogAria")}
+            title={`${t("footer.blog")} · reallyrain.com`}
+            className="group relative grid size-8 place-items-center rounded-full text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
+          >
+            <img
+              src={blogIcon}
+              alt=""
+              width={16}
+              height={16}
+              className="size-4 rounded-[3px] object-contain opacity-85 transition-opacity group-hover:opacity-100"
+            />
+            <span className="liquid-glass-elevated pointer-events-none absolute bottom-full right-0 z-10 mb-2 hidden whitespace-nowrap rounded-full px-2.5 py-1 text-xs text-slate-100 group-hover:block group-focus-visible:block">
+              {t("footer.blog")} · reallyrain.com
+            </span>
+          </a>
+          <a
+            href={SISTER_SITE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("footer.sisterSiteAria")}
+            title={`${t("footer.sisterSite")} · ai.reallyrain.com`}
+            className="group relative grid size-8 place-items-center rounded-full text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
+          >
+            <img
+              src={aiSisterIcon}
+              alt=""
+              width={16}
+              height={16}
+              className="size-4 rounded-[4px] object-contain opacity-85 transition-opacity group-hover:opacity-100"
+            />
+            <span className="liquid-glass-elevated pointer-events-none absolute bottom-full right-0 z-10 mb-2 hidden whitespace-nowrap rounded-full px-2.5 py-1 text-xs text-slate-100 group-hover:block group-focus-visible:block">
+              {t("footer.sisterSite")} · ai.reallyrain.com
+            </span>
+          </a>
         </div>
       </footer>
     </aside>
