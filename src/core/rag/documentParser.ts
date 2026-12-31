@@ -21,6 +21,9 @@ GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 const DEFAULT_CHUNK_SIZE = 500;
 /** 相邻文本块之间保留的重叠字符数，减少上下文被边界截断。 */
 const DEFAULT_OVERLAP = 50;
+/** 防止超大文件耗尽浏览器主线程内存或 IndexedDB 配额。 */
+const MAX_TXT_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_PDF_FILE_BYTES = 30 * 1024 * 1024;
 
 /**
  * 按文件类型读取 TXT 内容或提取 PDF 各页文本。
@@ -31,12 +34,18 @@ const DEFAULT_OVERLAP = 50;
 export async function parseDocument(file: File): Promise<string> {
     const extension = file.name.split(".").pop()?.toLowerCase();
     if (extension === "txt") {
+        if (file.size > MAX_TXT_FILE_BYTES) {
+            throw new Error("TXT files must be 10 MB or smaller.");
+        }
         const text = await file.text();
         if (!text.trim()) throw new Error("The selected text file is empty.");
         return text;
     }
     if (extension !== "pdf") {
         throw new Error("Only PDF and TXT documents are supported.");
+    }
+    if (file.size > MAX_PDF_FILE_BYTES) {
+        throw new Error("PDF files must be 30 MB or smaller.");
     }
 
     const loadingTask = getDocument({

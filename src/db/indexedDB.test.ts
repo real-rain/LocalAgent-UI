@@ -401,4 +401,54 @@ describe("local database workflows", () => {
         expect(useChatStore.getState().messages).toEqual([]);
         expect(await db.messages.get(message.id)).toBeUndefined();
     });
+
+    it("strips prototype-pollution keys from imported backup tool calls", async () => {
+        const parsedBackup = JSON.parse(
+            JSON.stringify({
+                format: "localagent-ui-backup",
+                version: 1,
+                exportedAt: Date.now(),
+                sessions: [
+                    {
+                        id: "s1",
+                        title: "Imported",
+                        model: "m1",
+                        createdAt: 1,
+                        updatedAt: 1,
+                    },
+                ],
+                messages: [
+                    {
+                        id: "m1",
+                        sessionId: "s1",
+                        createdAt: 1,
+                        role: "assistant",
+                        content: "ok",
+                        toolCalls: [
+                            {
+                                id: "tc1",
+                                name: "calculator",
+                                status: "executed",
+                                arguments: JSON.parse(
+                                    '{"expression":"1+1","__proto__":{"polluted":true},"constructor":{"bad":1}}',
+                                ),
+                            },
+                        ],
+                    },
+                ],
+                promptPresets: [],
+            }),
+        );
+
+        const result = await importSessionBackup(parsedBackup);
+        const importedMessages = await db.messages
+            .where("sessionId")
+            .equals(result.sessions[0]!.id)
+            .toArray();
+        const args = importedMessages[0]?.toolCalls?.[0]?.arguments ?? {};
+        expect(args).toEqual({ expression: "1+1" });
+        expect(Object.prototype.hasOwnProperty.call(args, "__proto__")).toBe(false);
+        expect(Object.prototype.hasOwnProperty.call(args, "constructor")).toBe(false);
+        expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+    });
 });

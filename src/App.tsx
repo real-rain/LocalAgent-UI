@@ -10,6 +10,8 @@
  */
 
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -33,14 +35,13 @@ import { ModelSelectorPopover } from "./components/chat/ModelSelectorPopover";
 import { PromptPresetSelector } from "./components/chat/PromptPresetSelector";
 import { ToolConfirmToggle } from "./components/chat/ToolConfirmToggle";
 import { ChatInput, type KnowledgeStatus } from "./components/chat/ChatInput";
-import { KnowledgeBaseDrawer } from "./components/chat/KnowledgeBaseDrawer";
 import { WebGPULoaderCard } from "./components/chat/WebGPULoaderCard";
 import AppSidebar from "./components/layout/AppSidebar";
-import CodeArtifactBox from "./components/agent/CodeArtifactBox";
 import { OllamaProvider } from "./core/providers/OllamaProvider";
 import type { ChatProvider } from "./core/providers/ChatProvider";
 import { getTool } from "./core/tools/registry";
 import { withSystemToolPrompt } from "./core/providers/systemPrompt";
+import { formatSessionTitle } from "./core/utils/sessionTitle";
 import {
   getPresetPrompt,
   PROMPT_PRESETS,
@@ -63,6 +64,15 @@ import { useChatStore } from "./store/useChatStore";
 import type { Message, ToolCall } from "./types/chat";
 import type { WebLLMProvider } from "./core/providers/WebLLMProvider";
 
+const LazyKnowledgeBaseDrawer = lazy(() =>
+  import("./components/chat/KnowledgeBaseDrawer").then((module) => ({
+    default: module.KnowledgeBaseDrawer,
+  })),
+);
+const LazyCodeArtifactBox = lazy(
+  () => import("./components/agent/CodeArtifactBox"),
+);
+
 let webLLMProvider: WebLLMProvider | null = null;
 
 type Engine = "ollama" | "webgpu";
@@ -70,6 +80,7 @@ type Engine = "ollama" | "webgpu";
 const CONTACT_EMAIL = "1936648485@qq.com";
 const TOOL_EXECUTION_TIMEOUT_MS = 10_000;
 const MAX_TOOL_ROUNDS = 8;
+const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024;
 
 const starterSuggestions = [
   { id: "livePreview" },
@@ -178,6 +189,7 @@ function App() {
   const [knowledgeBaseDocumentCount, setKnowledgeBaseDocumentCount] =
     useState(0);
   const [isKnowledgeBaseOpen, setIsKnowledgeBaseOpen] = useState(false);
+  const [hasOpenedKnowledgeBase, setHasOpenedKnowledgeBase] = useState(false);
   const [embeddingProgress, setEmbeddingProgress] = useState<string | null>(
     null,
   );
@@ -245,6 +257,16 @@ function App() {
       toolDecisionResolvers.current.get(toolCallId)?.(approved);
     },
     [],
+  );
+
+  const handleToolApprove = useCallback(
+    (toolCallId: string) => resolveToolDecision(toolCallId, true),
+    [resolveToolDecision],
+  );
+
+  const handleToolReject = useCallback(
+    (toolCallId: string) => resolveToolDecision(toolCallId, false),
+    [resolveToolDecision],
   );
 
   function waitForToolDecision(
@@ -524,7 +546,7 @@ function App() {
 
   async function handleDeleteSession(sessionId: string) {
     const session = sessions.find((item) => item.id === sessionId);
-    const title = session?.title || t("sidebar.newSession");
+    const title = formatSessionTitle(session?.title, t("sidebar.newSession"));
     if (!window.confirm(t("sidebar.confirmDelete", { title }))) return;
 
     if (sessionId === currentSessionId) await stopActiveStream();
@@ -550,6 +572,10 @@ function App() {
       if (!session) throw new Error(t("errors.exportSession"));
 
       const sessionMessages = await getMessagesBySession(sessionId);
+      const displayTitle = formatSessionTitle(
+        session.title,
+        t("sidebar.newSession"),
+      );
       const content =
         format === "json"
           ? JSON.stringify(
@@ -561,7 +587,7 @@ function App() {
               2,
             )
           : [
-              `# ${session.title || t("sidebar.newSession")}`,
+              `# ${displayTitle}`,
               "",
               ...sessionMessages.flatMap((message) => {
                 const sections = [
@@ -599,7 +625,7 @@ function App() {
       });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
-      const safeTitle = Array.from(session.title || t("sidebar.newSession"))
+      const safeTitle = Array.from(displayTitle)
         .map((character) => {
           const codePoint = character.codePointAt(0) ?? 0;
           return /[<>:"/\\|?*]/.test(character) ||
@@ -647,6 +673,10 @@ function App() {
   }
 
   async function handleImportBackup(file: File) {
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      setRequestError(t("errors.backupTooLarge"));
+      return;
+    }
     setIsImportingBackup(true);
     setRequestError(null);
     try {
@@ -768,7 +798,11 @@ function App() {
       if (storedChunkCount > 0) {
         isRetrievingContext = true;
         setKnowledgeStatus("retrieving");
-        retrievedContext = await retrieveRelevantChunks(content);
+        retrievedContext = await retrieveRelevantChunks(
+          content,
+          3,
+          controller.signal,
+        );
         isRetrievingContext = false;
         setKnowledgeStatus(null);
       }
@@ -1074,8 +1108,129 @@ Answer concisely in the same language as the user's question, grounded strictly 
     }
   }
 
+  const latestHandlersRef = useRef({
+    handleNewChat,
+    handleExportBackup,
+    handleImportBackup,
+    handleSwitchSession,
+    handleExportSession,
+    handleDeleteSession,
+    handleCopyContact,
+    handleEngineChange,
+    handlePresetChange,
+    handleSavePromptPreset,
+    handleDeletePromptPreset,
+    handleSend,
+    stopActiveStream,
+    handleDocumentUpload,
+    handleRetryMessage,
+  });
+
+  useEffect(() => {
+    latestHandlersRef.current = {
+      handleNewChat,
+      handleExportBackup,
+      handleImportBackup,
+      handleSwitchSession,
+      handleExportSession,
+      handleDeleteSession,
+      handleCopyContact,
+      handleEngineChange,
+      handlePresetChange,
+      handleSavePromptPreset,
+      handleDeletePromptPreset,
+      handleSend,
+      stopActiveStream,
+      handleDocumentUpload,
+      handleRetryMessage,
+    };
+  });
+
+  const stableNewChat = useCallback(
+    () => void latestHandlersRef.current.handleNewChat(),
+    [],
+  );
+  const stableExportBackup = useCallback(
+    () => void latestHandlersRef.current.handleExportBackup(),
+    [],
+  );
+  const stableImportBackup = useCallback(
+    (file: File) => void latestHandlersRef.current.handleImportBackup(file),
+    [],
+  );
+  const stableSwitchSession = useCallback(
+    (sessionId: string) =>
+      void latestHandlersRef.current.handleSwitchSession(sessionId),
+    [],
+  );
+  const stableExportSession = useCallback(
+    (sessionId: string, format: "md" | "json") =>
+      void latestHandlersRef.current.handleExportSession(sessionId, format),
+    [],
+  );
+  const stableDeleteSession = useCallback(
+    (sessionId: string) =>
+      void latestHandlersRef.current.handleDeleteSession(sessionId),
+    [],
+  );
+  const stableCopyContact = useCallback(
+    () => void latestHandlersRef.current.handleCopyContact(),
+    [],
+  );
+  const stableCloseSidebar = useCallback(() => setIsSidebarOpen(false), []);
+  const stableOpenKnowledgeBase = useCallback(() => {
+    setHasOpenedKnowledgeBase(true);
+    setIsKnowledgeBaseOpen(true);
+  }, []);
+  const stableCloseKnowledgeBase = useCallback(
+    () => setIsKnowledgeBaseOpen(false),
+    [],
+  );
+  const stableEngineChange = useCallback(
+    (engine: Engine, model: string) =>
+      latestHandlersRef.current.handleEngineChange(engine, model),
+    [],
+  );
+  const stablePresetChange = useCallback(
+    (presetId: PromptPresetId) =>
+      latestHandlersRef.current.handlePresetChange(presetId),
+    [],
+  );
+  const stableSavePromptPreset = useCallback(
+    (name: string, prompt: string, id?: string) =>
+      latestHandlersRef.current.handleSavePromptPreset(name, prompt, id),
+    [],
+  );
+  const stableDeletePromptPreset = useCallback(
+    (id: string) => latestHandlersRef.current.handleDeletePromptPreset(id),
+    [],
+  );
+  const stableSend = useCallback(
+    (event: FormEvent<HTMLFormElement>) =>
+      void latestHandlersRef.current.handleSend(event),
+    [],
+  );
+  const stableStop = useCallback(
+    () => void latestHandlersRef.current.stopActiveStream(),
+    [],
+  );
+  const stableUploadFile = useCallback(
+    (file: File) => void latestHandlersRef.current.handleDocumentUpload(file),
+    [],
+  );
+  const stableRetryMessage = useCallback(
+    (messageId: string) =>
+      void latestHandlersRef.current.handleRetryMessage(messageId),
+    [],
+  );
+  const stableCloseArtifact = useCallback(() => setActiveArtifact(null), [setActiveArtifact]);
+
   const currentSession = sessions.find(
     (session) => session.id === currentSessionId,
+  );
+  const currentSessionTitle = formatSessionTitle(
+    currentSession?.title,
+    t("sidebar.newSession"),
   );
   const uploadDisabled =
     isSending ||
@@ -1100,7 +1255,7 @@ Answer concisely in the same language as the user's question, grounded strictly 
           <>
             <div
               aria-hidden="true"
-              onClick={() => setIsSidebarOpen(false)}
+              onClick={stableCloseSidebar}
               className="fixed inset-0 z-30 bg-black/55 backdrop-blur-sm md:hidden"
             />
             <AppSidebar
@@ -1111,20 +1266,14 @@ Answer concisely in the same language as the user's question, grounded strictly 
               copyToast={copyToast}
               isImportingBackup={isImportingBackup}
               onSearchChange={setSessionSearch}
-              onNewChat={() => void handleNewChat()}
-              onExportBackup={() => void handleExportBackup()}
-              onImportBackup={(file) => void handleImportBackup(file)}
-              onSwitchSession={(sessionId) =>
-                void handleSwitchSession(sessionId)
-              }
-              onExportSession={(sessionId, format) =>
-                void handleExportSession(sessionId, format)
-              }
-              onDeleteSession={(sessionId) =>
-                void handleDeleteSession(sessionId)
-              }
-              onCopyContact={() => void handleCopyContact()}
-              onCloseMobile={() => setIsSidebarOpen(false)}
+              onNewChat={stableNewChat}
+              onExportBackup={stableExportBackup}
+              onImportBackup={stableImportBackup}
+              onSwitchSession={stableSwitchSession}
+              onExportSession={stableExportSession}
+              onDeleteSession={stableDeleteSession}
+              onCopyContact={stableCopyContact}
+              onCloseMobile={stableCloseSidebar}
             />
           </>
         )}
@@ -1133,7 +1282,7 @@ Answer concisely in the same language as the user's question, grounded strictly 
           id="conversation-main"
           className="liquid-glass-panel relative flex min-w-0 flex-1 flex-col overflow-hidden md:rounded-3xl"
         >
-          <header className="liquid-glass-bar z-10 grid min-h-16 shrink-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1.5 border-b px-3 py-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:grid-rows-1 sm:gap-3 sm:px-5 sm:py-0">
+          <header className="liquid-glass-bar z-10 grid min-h-16 shrink-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-2 gap-y-1.5 border-b px-3 py-2 sm:grid-cols-[minmax(10rem,1fr)_auto_auto] sm:grid-rows-1 sm:gap-3 sm:px-5 sm:py-0">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
@@ -1154,9 +1303,9 @@ Answer concisely in the same language as the user's question, grounded strictly 
               </button>
               <div className="hidden min-w-0 sm:block">
                 <h1 className="truncate text-sm font-semibold text-slate-100">
-                  {currentSession?.title || t("sidebar.newSession")}
+                  {currentSessionTitle}
                 </h1>
-                <p className="mt-0.5 whitespace-nowrap text-[11px] text-slate-400">
+                <p className="mt-0.5 truncate text-[11px] text-slate-400">
                   {engineMode === "ollama"
                     ? t("header.localOllama")
                     : isWebLLMReady
@@ -1168,7 +1317,7 @@ Answer concisely in the same language as the user's question, grounded strictly 
 
             <fieldset
               disabled={isStreaming}
-              className="col-span-2 row-start-2 w-full min-w-0 max-w-full justify-self-stretch border-0 p-0 sm:col-span-1 sm:row-start-auto sm:w-auto sm:max-w-[min(68vw,42rem)] sm:justify-self-center"
+              className="col-span-2 row-start-2 w-full min-w-0 max-w-full justify-self-stretch border-0 p-0 sm:col-span-1 sm:row-start-auto sm:w-auto sm:max-w-[min(64vw,42rem)] sm:justify-self-end"
             >
               <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto px-1 py-1">
                 <div className="flex shrink-0 select-none items-center">
@@ -1178,9 +1327,7 @@ Answer concisely in the same language as the user's question, grounded strictly 
                     isWebLLMReady={isWebLLMReady}
                     isWebLLMLoading={isWebLLMLoading}
                     disabled={isStreaming}
-                    onSelectEngine={(engine, model) =>
-                      handleEngineChange(engine, model)
-                    }
+                    onSelectEngine={stableEngineChange}
                   />
                 </div>
                 <div className="flex shrink-0 select-none items-center">
@@ -1188,9 +1335,9 @@ Answer concisely in the same language as the user's question, grounded strictly 
                     presetId={promptPresetId}
                     presets={userPromptPresets}
                     disabled={isStreaming}
-                    onPresetChange={handlePresetChange}
-                    onSavePreset={handleSavePromptPreset}
-                    onDeletePreset={handleDeletePromptPreset}
+                    onPresetChange={stablePresetChange}
+                    onSavePreset={stableSavePromptPreset}
+                    onDeletePreset={stableDeletePromptPreset}
                   />
                 </div>
                 <div className="flex shrink-0 select-none items-center">
@@ -1318,15 +1465,11 @@ Answer concisely in the same language as the user's question, grounded strictly 
                         message={message}
                         onRetry={
                           message.status === "error"
-                            ? (messageId) => void handleRetryMessage(messageId)
+                            ? stableRetryMessage
                             : undefined
                         }
-                        onToolApprove={(toolCallId) =>
-                          resolveToolDecision(toolCallId, true)
-                        }
-                        onToolReject={(toolCallId) =>
-                          resolveToolDecision(toolCallId, false)
-                        }
+                        onToolApprove={handleToolApprove}
+                        onToolReject={handleToolReject}
                       />
                     ))
                 )}
@@ -1373,9 +1516,9 @@ Answer concisely in the same language as the user's question, grounded strictly 
               value={input}
               inputRef={inputRef}
               onChange={setInput}
-              onSubmit={handleSend}
-              onStop={() => void stopActiveStream()}
-              onUploadFile={(file) => void handleDocumentUpload(file)}
+              onSubmit={stableSend}
+              onStop={stableStop}
+              onUploadFile={stableUploadFile}
               documentCount={knowledgeBaseDocumentCount}
               knowledgeBaseLabel={
                 knowledgeBaseDocumentCount > 0
@@ -1383,7 +1526,7 @@ Answer concisely in the same language as the user's question, grounded strictly 
                   : t("rag.manager.open")
               }
               knowledgeBaseTitle={t("rag.manager.open")}
-              onOpenKnowledgeBase={() => setIsKnowledgeBaseOpen(true)}
+              onOpenKnowledgeBase={stableOpenKnowledgeBase}
               placeholder={
                 !modelName
                   ? t("chat.selectModelPlaceholder")
@@ -1439,31 +1582,35 @@ Answer concisely in the same language as the user's question, grounded strictly 
           </footer>
         </main>
 
-        <KnowledgeBaseDrawer
-          isOpen={isKnowledgeBaseOpen}
-          documentCount={knowledgeBaseDocumentCount}
-          uploadDisabled={uploadDisabled}
-          onClose={() => setIsKnowledgeBaseOpen(false)}
-          onKnowledgeBaseChange={() => void refreshKnowledgeBaseStats()}
-          onUploadFile={(file) => void handleDocumentUpload(file)}
-        />
-
-        {activeArtifact && (
-          <aside
-            aria-label={t("chat.artifactView")}
-            className="fixed bottom-4 right-4 z-40 max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100vw-2rem))] overflow-auto rounded-2xl"
-          >
-            <CodeArtifactBox
-              key={artifactKey}
-              language={activeArtifact.language}
-              code={activeArtifact.code}
-              previewCode={activeArtifact.previewCode}
-              title={t("chat.previewTitle", { title: activeArtifact.language })}
-              initialView="preview"
-              onClose={() => setActiveArtifact(null)}
+        <Suspense fallback={null}>
+          {hasOpenedKnowledgeBase && (
+            <LazyKnowledgeBaseDrawer
+              isOpen={isKnowledgeBaseOpen}
+              documentCount={knowledgeBaseDocumentCount}
+              uploadDisabled={uploadDisabled}
+              onClose={stableCloseKnowledgeBase}
+              onKnowledgeBaseChange={refreshKnowledgeBaseStats}
+              onUploadFile={stableUploadFile}
             />
-          </aside>
-        )}
+          )}
+
+          {activeArtifact && (
+            <aside
+              aria-label={t("chat.artifactView")}
+              className="fixed bottom-4 right-4 z-40 max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100vw-2rem))] overflow-auto rounded-2xl"
+            >
+              <LazyCodeArtifactBox
+                key={artifactKey}
+                language={activeArtifact.language}
+                code={activeArtifact.code}
+                previewCode={activeArtifact.previewCode}
+                title={t("chat.previewTitle", { title: activeArtifact.language })}
+                initialView="preview"
+                onClose={stableCloseArtifact}
+              />
+            </aside>
+          )}
+        </Suspense>
       </div>
     </MotionConfig>
   );

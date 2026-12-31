@@ -8,7 +8,7 @@
  * @X/Discord/✈️: 1936648485@qq.com ~~~~~~~~~~~~~~~~~~~~~~~ Blog：reallyrain.com
  * Copyright (c) 2026 by realrain, All Rights Reserved. 
  */
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
@@ -263,19 +263,77 @@ function MarkdownCodeBlock({
   );
 }
 
+const SAFE_LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
+const SAFE_INLINE_IMAGE_PATTERN =
+  /^data:image\/(?:png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=\s]+$/i;
+
+function getSafeExternalHref(href?: string): string | null {
+  if (!href) return null;
+  try {
+    const parsed = new URL(href, window.location.origin);
+    return SAFE_LINK_PROTOCOLS.has(parsed.protocol) ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 创建 React Markdown 渲染器，并将组合预览分配给对应的 HTML 代码块。
- * @param previewHtml 由相邻代码块组合而成的可选 HTML 文档。
- * @param isStreaming 当前消息是否仍在流式输出。
- * @returns Markdown 代码元素的组件覆盖配置。
+ * 同时对模型输出中的链接与外部图片施加安全与防外泄限制。
  */
 function createMarkdownComponents(
+  blockedImageLabel: string,
   previewHtml?: string,
   isStreaming = false,
 ): Components {
   let previewAssigned = false;
 
   return {
+    a({ href, children }) {
+      const safeHref = getSafeExternalHref(href);
+      if (!safeHref) {
+        return <span>{children}</span>;
+      }
+      return (
+        <a href={safeHref} target="_blank" rel="noopener noreferrer">
+          {children}
+        </a>
+      );
+    },
+    img({ src, alt }) {
+      const normalizedSrc = src?.trim() ?? "";
+      if (SAFE_INLINE_IMAGE_PATTERN.test(normalizedSrc)) {
+        return (
+          <img
+            src={normalizedSrc}
+            alt={alt ?? ""}
+            loading="lazy"
+            className="my-2 max-h-96 max-w-full rounded-xl border border-white/10"
+          />
+        );
+      }
+      const safeHref = getSafeExternalHref(normalizedSrc);
+      const label = alt?.trim() || blockedImageLabel;
+      if (safeHref) {
+        return (
+          <a
+            href={safeHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-0.5 text-xs text-sky-200 no-underline hover:bg-white/[0.12]"
+            title={blockedImageLabel}
+          >
+            <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+            <span>{label}</span>
+          </a>
+        );
+      }
+      return (
+        <span className="inline-block rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-xs text-slate-400">
+          {label}
+        </span>
+      );
+    },
     code({ children, className, ...props }) {
       const matchLang = /language-(\w+)/.exec(className || "");
       const codeContent = String(children).replace(/\n$/, "");
@@ -387,7 +445,7 @@ function MessagePerformanceFooter({ message }: ChatMessageBubbleProps) {
  * @param props 要渲染的消息。
  * @returns 格式化后的聊天消息；已完成且内容为空的助手消息返回 null。
  */
-export function ChatMessageBubble({
+export const ChatMessageBubble = memo(function ChatMessageBubble({
   message,
   onToolApprove,
   onToolReject,
@@ -396,13 +454,14 @@ export function ChatMessageBubble({
   const { t } = useTranslation();
   const isAssistant = message.role === "assistant";
   const isStreaming = message.status === "streaming";
+  const blockedImageLabel = t("chat.blockedExternalImage");
   const previewHtml = useMemo(
     () => createCombinedHtml(extractMarkdownCodeBlocks(message.content)),
     [message.content],
   );
   const markdownComponents = useMemo(
-    () => createMarkdownComponents(previewHtml, isStreaming),
-    [previewHtml, isStreaming],
+    () => createMarkdownComponents(blockedImageLabel, previewHtml, isStreaming),
+    [blockedImageLabel, previewHtml, isStreaming],
   );
   const uniqueToolCalls = useMemo(
     () =>
@@ -429,7 +488,7 @@ export function ChatMessageBubble({
 
   return (
     <div
-      className={`chat-message chat-message--${message.role}`}
+      className={`chat-message chat-message--${message.role}${isStreaming ? " chat-message--streaming" : ""}`}
       data-role={message.role}
     >
       <article className="chat-message__bubble">
@@ -517,6 +576,6 @@ export function ChatMessageBubble({
       </article>
     </div>
   );
-}
+});
 
 export default ChatMessageBubble;

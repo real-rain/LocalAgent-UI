@@ -9,6 +9,7 @@
  * Copyright (c) 2026 by realrain, All Rights Reserved.
  */
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -62,7 +63,7 @@ export interface ModelSelectorPopoverProps {
  * @param props 当前引擎状态、模型选择回调及禁用状态。
  * @returns 模型选择触发按钮及按需显示的弹出菜单。
  */
-export function ModelSelectorPopover({
+export const ModelSelectorPopover = memo(function ModelSelectorPopover({
   selectedEngine,
   selectedModel,
   isWebLLMReady,
@@ -601,4 +602,4 @@ export function ModelSelectorPopover({
         )}
     </div>
   );
-}
+});

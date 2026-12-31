@@ -9,22 +9,26 @@
  * Copyright (c) 2026 by realrain, All Rights Reserved. 
  */
 import {
+  ArrowUpRight,
   Download,
   FileJson,
+  Globe,
   Mail,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import githubIcon from "../../assets/GitHub.svg";
 import logo from "../../assets/logo.svg";
 import telegramIcon from "../../assets/telegram.svg";
 import twitterIcon from "../../assets/tuite-copy.svg";
+import { formatSessionTitle } from "../../core/utils/sessionTitle";
 import type { Session } from "../../db/indexedDB";
 
 type ExportFormat = "md" | "json";
@@ -48,8 +52,10 @@ interface AppSidebarProps {
 }
 
 const CONTACT_EMAIL = "1936648485@qq.com";
+const BLOG_URL = "https://reallyrain.com";
+const SISTER_SITE_URL = "https://ai.reallyrain.com";
 
-export default function AppSidebar({
+const AppSidebar = memo(function AppSidebar({
   sessions,
   currentSessionId,
   isLoadingSessions,
@@ -71,7 +77,7 @@ export default function AppSidebar({
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const fallbackSessionTitle = t("sidebar.newSession");
   const filteredSessions = sessions.filter((session) =>
-    (session.title || fallbackSessionTitle)
+    formatSessionTitle(session.title, fallbackSessionTitle)
       .toLocaleLowerCase()
       .includes(normalizedSearch),
   );
@@ -197,7 +203,10 @@ export default function AppSidebar({
         ) : (
           filteredSessions.map((session) => {
             const isCurrent = session.id === currentSessionId;
-            const displayTitle = session.title || fallbackSessionTitle;
+            const displayTitle = formatSessionTitle(
+              session.title,
+              fallbackSessionTitle,
+            );
             return (
               <div
                 key={session.id}
@@ -298,11 +307,51 @@ export default function AppSidebar({
           />
           <span>{t("footer.createdBy")}</span>
         </div>
+        <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+          <a
+            href={BLOG_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("footer.blogAria")}
+            title="reallyrain.com"
+            className="liquid-glass-pill group flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-slate-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
+          >
+            <Globe
+              className="size-3.5 shrink-0 text-sky-300"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 truncate">{t("footer.blog")}</span>
+            <ArrowUpRight
+              className="size-3 shrink-0 text-slate-500 transition-[color,transform] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-sky-200"
+              aria-hidden="true"
+            />
+          </a>
+          <a
+            href={SISTER_SITE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("footer.sisterSiteAria")}
+            title="ai.reallyrain.com"
+            className="liquid-glass-pill group flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-slate-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
+          >
+            <Sparkles
+              className="size-3.5 shrink-0 text-indigo-300"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 truncate">
+              {t("footer.sisterSite")}
+            </span>
+            <ArrowUpRight
+              className="size-3 shrink-0 text-slate-500 transition-[color,transform] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-indigo-200"
+              aria-hidden="true"
+            />
+          </a>
+        </div>
         <div className="mt-2 flex items-center gap-1">
           <a
             href="https://github.com/real-rain"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             aria-label="GitHub: real-rain"
             title="GitHub: real-rain"
             className="group grid size-8 place-items-center rounded-full text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
@@ -318,7 +367,7 @@ export default function AppSidebar({
           <a
             href="https://x.com/realrain___"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             aria-label="X: realrain___"
             title="X: realrain___"
             className="group grid size-8 place-items-center rounded-full text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
@@ -334,7 +383,7 @@ export default function AppSidebar({
           <a
             href="https://t.me/real_rain"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             aria-label="Telegram: real_rain"
             title="Telegram: real_rain"
             className="group grid size-8 place-items-center rounded-full text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
@@ -362,4 +411,6 @@ export default function AppSidebar({
       </footer>
     </aside>
   );
-}
+});
+
+export default AppSidebar;

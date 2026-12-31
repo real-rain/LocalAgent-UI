@@ -7,6 +7,11 @@
   contain: content;
 }
 
+.chat-message:not(.chat-message--streaming) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
+}
+
 .chat-message--user {
   justify-content: flex-end;
 }

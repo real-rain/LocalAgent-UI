@@ -451,24 +451,19 @@ export class StreamParser {
             sentenceCounts.set(normalized, count);
         }
 
-        const tokens =
-            this.thoughtText.match(/[\u3400-\u9fff]|[\p{L}\p{N}']+/gu) ?? [];
-        const maxPhraseLength = Math.min(12, Math.floor(tokens.length / 4));
-        for (let phraseLength = 4; phraseLength <= maxPhraseLength; phraseLength += 1) {
-            const phraseCounts = new Map<string, number>();
-            for (
-                let index = 0;
-                index <= tokens.length - phraseLength;
-                index += 1
-            ) {
-                const phrase = tokens
-                    .slice(index, index + phraseLength)
-                    .join(" ")
-                    .toLowerCase();
-                const count = (phraseCounts.get(phrase) ?? 0) + 1;
-                if (count > REPEATED_THOUGHT_LIMIT) return true;
-                phraseCounts.set(phrase, count);
-            }
+        const rawTokens =
+            this.thoughtText.match(/[\u3400-\u9fff]|[\p{L}\p{N}']+/gu);
+        if (!rawTokens || rawTokens.length < 16) return false;
+
+        // 任意长度 >= 4 的短语若重复超过阈值，其长度为 4 的前缀必然也重复超过阈值；
+        // 因此仅扫描 4-gram 即可在数学上完全等价地检测重复循环，且避免 O(N^2) 切片分配。
+        const lowerTokens = rawTokens.map((token) => token.toLowerCase());
+        const phraseCounts = new Map<string, number>();
+        for (let index = 0; index <= lowerTokens.length - 4; index += 1) {
+            const phrase = `${lowerTokens[index]} ${lowerTokens[index + 1]} ${lowerTokens[index + 2]} ${lowerTokens[index + 3]}`;
+            const count = (phraseCounts.get(phrase) ?? 0) + 1;
+            if (count > REPEATED_THOUGHT_LIMIT) return true;
+            phraseCounts.set(phrase, count);
         }
         return false;
     }

@@ -48,6 +48,51 @@ async function loadMermaid() {
   return mermaidInitialization;
 }
 
+const BLOCKED_SVG_TAGS = new Set([
+  "script",
+  "iframe",
+  "object",
+  "embed",
+  "audio",
+  "video",
+]);
+
+/**
+ * 对 Mermaid 产出的 SVG 进行纵深净化，剥离脚本元素、内联事件属性及危险协议链接。
+ */
+function sanitizeMermaidSvg(rawSvg: string): SVGElement | null {
+  const parsed = new DOMParser().parseFromString(rawSvg, "image/svg+xml");
+  const svg = parsed.documentElement;
+  if (!svg || svg.tagName.toLowerCase() !== "svg") return null;
+  if (parsed.querySelector("parsererror")) return null;
+
+  const elements = [svg, ...Array.from(svg.querySelectorAll("*"))];
+  for (const element of elements) {
+    if (BLOCKED_SVG_TAGS.has(element.tagName.toLowerCase())) {
+      element.remove();
+      continue;
+    }
+    for (const attr of Array.from(element.attributes)) {
+      const name = attr.name.toLowerCase();
+      const value = attr.value.trim().toLowerCase();
+      if (name.startsWith("on")) {
+        element.removeAttribute(attr.name);
+        continue;
+      }
+      if (
+        (name === "href" || name === "xlink:href" || name === "src") &&
+        (value.startsWith("javascript:") ||
+          value.startsWith("vbscript:") ||
+          value.startsWith("data:text/html"))
+      ) {
+        element.removeAttribute(attr.name);
+      }
+    }
+  }
+
+  return document.importNode(svg, true) as unknown as SVGElement;
+}
+
 function useDebouncedValue<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState(value);
 
@@ -92,7 +137,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     const container = diagramRef.current;
     if (!container) return;
 
-    container.innerHTML = "";
+    container.replaceChildren();
     if (!chartCode) return;
 
     let isActive = true;
@@ -105,7 +150,12 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         );
         if (!isActive) return;
 
-        container.innerHTML = renderedSvg;
+        const sanitizedSvg = sanitizeMermaidSvg(renderedSvg);
+        if (!sanitizedSvg) {
+          setResult({ source: chartCode, failed: true });
+          return;
+        }
+        container.replaceChildren(sanitizedSvg);
         const svgElement = container.querySelector("svg");
         const outerContainer = containerRef.current;
         if (svgElement) {

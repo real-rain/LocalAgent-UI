@@ -124,17 +124,18 @@ export class LocalAgentDatabase extends Dexie {
 export const db = new LocalAgentDatabase();
 
 /**
- * 加载所有本地知识库文档，并汇总每份文档的切块数量。
+ * 加载所有本地知识库文档，并通过索引键扫描汇总切块数量（避免将全部向量数组读入内存）。
  * @returns 按上传时间从新到旧排列的文档及切块数量。
  */
 export async function getDocuments(): Promise<DocumentWithChunkCount[]> {
-    const [documents, chunks] = await Promise.all([
+    const [documents, chunkDocIds] = await Promise.all([
         db.documents.toArray(),
-        db.chunks.toArray(),
+        db.chunks.orderBy("docId").keys(),
     ]);
     const chunkCounts = new Map<string, number>();
-    for (const chunk of chunks) {
-        chunkCounts.set(chunk.docId, (chunkCounts.get(chunk.docId) ?? 0) + 1);
+    for (const docId of chunkDocIds) {
+        if (typeof docId !== "string") continue;
+        chunkCounts.set(docId, (chunkCounts.get(docId) ?? 0) + 1);
     }
 
     return documents
@@ -354,8 +355,31 @@ export async function createSessionBackup(): Promise<SessionBackup> {
     );
 }
 
+const MAX_IMPORT_SESSIONS = 5_000;
+const MAX_IMPORT_MESSAGES = 100_000;
+const MAX_IMPORT_PRESETS = 500;
+const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * 递归剥离可能触发原型污染的键，安全净化导入的任意 JSON 数据。
+ */
+function sanitizePlainValue(value: unknown, depth = 0): unknown {
+    if (depth > 20 || value === null || typeof value !== "object") {
+        return value;
+    }
+    if (Array.isArray(value)) {
+        return value.map((item) => sanitizePlainValue(item, depth + 1));
+    }
+    const clean: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+        if (DANGEROUS_KEYS.has(key)) continue;
+        clean[key] = sanitizePlainValue(entry, depth + 1);
+    }
+    return clean;
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -468,10 +492,13 @@ function validateMessage(value: unknown): Message {
                 name: toolCall.name,
                 status,
                 arguments: isRecord(toolCall.arguments)
-                    ? toolCall.arguments
+                    ? (sanitizePlainValue(toolCall.arguments) as Record<
+                          string,
+                          unknown
+                      >)
                     : {},
                 ...(Object.hasOwn(toolCall, "result")
-                    ? { result: toolCall.result }
+                    ? { result: sanitizePlainValue(toolCall.result) }
                     : legacyStatus === "running"
                         ? {
                             result: {
@@ -575,12 +602,22 @@ export async function importSessionBackup(
         ) {
             throw new Error("The backup version or structure is not supported.");
         }
+        if (
+            input.sessions.length > MAX_IMPORT_SESSIONS ||
+            input.messages.length > MAX_IMPORT_MESSAGES ||
+            input.promptPresets.length > MAX_IMPORT_PRESETS
+        ) {
+            throw new Error("The backup exceeds supported record limits.");
+        }
         sessions = input.sessions.map(validateSession);
         messages = input.messages.map(validateMessage);
         promptPresets = input.promptPresets.map(validatePromptPreset);
     } else if ("session" in input && "messages" in input) {
         if (!Array.isArray(input.messages)) {
             throw new Error("The selected session file is invalid.");
+        }
+        if (input.messages.length > MAX_IMPORT_MESSAGES) {
+            throw new Error("The session file exceeds supported message limits.");
         }
         sessions = [validateSession(input.session)];
         messages = input.messages.map(validateMessage);

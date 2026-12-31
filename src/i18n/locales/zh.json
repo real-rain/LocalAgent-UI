@@ -132,6 +132,7 @@
     "mermaidDiagram": "Mermaid 流程图",
     "renderingDiagram": "正在渲染流程图…",
     "mermaidRenderError": "无法渲染 Mermaid 流程图",
+    "blockedExternalImage": "出于隐私保护已阻止自动加载外部图片",
     "toolRoundsLimit": "已达到最大工具调用轮次（{{max}} 轮），为防止死循环已自动停止。",
     "toolCall": {
       "executing": "正在执行 {{name}}…",
@@ -225,6 +226,7 @@
     "exportBackup": "无法导出完整备份。",
     "importBackup": "无法导入备份。",
     "importBackupWithDetail": "无法导入备份：{{detail}}",
+    "backupTooLarge": "备份文件超过 25 MB 大小限制。",
     "invalidBackupJson": "文件不是有效的 JSON。",
     "selectModel": "请先从上方选择一个可用模型。",
     "webgpuUnavailable": "WebGPU 引擎初始化后不可用。",
@@ -257,6 +259,10 @@
   },
   "footer": {
     "createdBy": "由 @real-rain 创建",
+    "blog": "博客",
+    "blogAria": "访问博客：reallyrain.com",
+    "sisterSite": "AI 妹妹站",
+    "sisterSiteAria": "访问妹妹站：ai.reallyrain.com",
     "copyContact": "联系邮箱：{{email}}（点击复制）",
     "copiedContact": "已复制联系邮箱 {{email}}！",
     "copyContactFailed": "复制失败：请检查浏览器剪贴板权限。"

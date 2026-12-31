@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chunkText, cosineSimilarity } from "./documentParser";
+import { chunkText, cosineSimilarity, parseDocument } from "./documentParser";
 
 describe("document text helpers", () => {
   it("splits text into overlapping chunks", () => {
@@ -18,5 +18,12 @@ describe("document text helpers", () => {
     expect(cosineSimilarity([1, 0], [0, 1])).toBe(0);
     expect(cosineSimilarity([1], [1, 0])).toBe(0);
     expect(cosineSimilarity([0, 0], [0, 0])).toBe(0);
+  });
+
+  it("rejects oversized TXT files before loading them into memory", async () => {
+    const fakeLargeFile = new File(["tiny"], "huge.txt", { type: "text/plain" });
+    Object.defineProperty(fakeLargeFile, "size", { value: 11 * 1024 * 1024 });
+
+    await expect(parseDocument(fakeLargeFile)).rejects.toThrow("10 MB");
   });
 });

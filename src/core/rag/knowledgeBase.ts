@@ -59,15 +59,20 @@ export async function indexDocument(
  *
  * @param prompt 当前用户输入。
  * @param limit 最多返回的片段数量，默认返回前三条。
+ * @param signal 可选取消信号。
  * @returns 按相似度从高到低排列的文本片段。
  */
 export async function retrieveRelevantChunks(
     prompt: string,
     limit = 3,
+    signal?: AbortSignal,
 ): Promise<string[]> {
-    const [queryEmbedding] = await embedTexts([prompt]);
-    if (!queryEmbedding) return [];
+    const [queryEmbedding] = signal
+        ? await embedTexts([prompt], signal)
+        : await embedTexts([prompt]);
+    if (signal?.aborted || !queryEmbedding) return [];
     const chunks = await db.chunks.toArray();
+    if (signal?.aborted) return [];
     // 先按余弦相似度从高到低排序，再截取前 limit 个切块作为 Top-K 结果。
     return chunks
         .map((chunk) => ({

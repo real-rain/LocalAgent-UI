@@ -132,6 +132,7 @@
     "mermaidDiagram": "Mermaid diagram",
     "renderingDiagram": "Rendering diagram…",
     "mermaidRenderError": "Unable to render Mermaid diagram",
+    "blockedExternalImage": "External image blocked for privacy",
     "toolRoundsLimit": "Stopped after {{max}} tool-call rounds to prevent an endless loop.",
     "toolCall": {
       "executing": "Executing {{name}}…",
@@ -225,6 +226,7 @@
     "exportBackup": "Unable to export the full backup.",
     "importBackup": "Unable to import the backup.",
     "importBackupWithDetail": "Unable to import the backup: {{detail}}",
+    "backupTooLarge": "The backup file exceeds the 25 MB size limit.",
     "invalidBackupJson": "The selected file is not valid JSON.",
     "selectModel": "Select an available model from above.",
     "webgpuUnavailable": "The WebGPU engine is unavailable after initialization.",
@@ -257,6 +259,10 @@
   },
   "footer": {
     "createdBy": "Created by @real-rain",
+    "blog": "Blog",
+    "blogAria": "Visit blog: reallyrain.com",
+    "sisterSite": "Sister Site",
+    "sisterSiteAria": "Visit sister site: ai.reallyrain.com",
     "copyContact": "Contact: {{email}} (Click to Copy)",
     "copiedContact": "Contact email {{email}} copied!",
     "copyContactFailed": "Copy failed. Check your browser clipboard permissions."

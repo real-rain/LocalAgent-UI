@@ -87,16 +87,48 @@ function getWorker(): Worker {
 }
 
 /**
- * 将一批文本交给 Worker 生成向量。
+ * 将一批文本交给 Worker 生成向量，支持通过 AbortSignal 提前中止等待。
  * @param texts 待向量化的文本列表。
- * @returns 与输入顺序一致的向量数组；Worker 出错时拒绝 Promise。
+ * @param signal 可选取消信号。
+ * @returns 与输入顺序一致的向量数组；Worker 出错或取消时拒绝 Promise。
  */
-export function embedTexts(texts: string[]): Promise<number[][]> {
+export function embedTexts(
+    texts: string[],
+    signal?: AbortSignal,
+): Promise<number[][]> {
+    if (signal?.aborted) {
+        return Promise.reject(
+            new DOMException("Embedding request was aborted.", "AbortError"),
+        );
+    }
     if (texts.length === 0) return Promise.resolve([]);
     const id = ++nextRequestId;
     const activeWorker = getWorker();
     return new Promise((resolve, reject) => {
-        pendingRequests.set(id, { resolve, reject });
+        const cleanup = () => {
+            signal?.removeEventListener("abort", onAbort);
+        };
+        const onAbort = () => {
+            if (!pendingRequests.delete(id)) return;
+            cleanup();
+            reject(
+                new DOMException(
+                    "Embedding request was aborted.",
+                    "AbortError",
+                ),
+            );
+        };
+        pendingRequests.set(id, {
+            resolve: (embeddings) => {
+                cleanup();
+                resolve(embeddings);
+            },
+            reject: (cause) => {
+                cleanup();
+                reject(cause);
+            },
+        });
+        signal?.addEventListener("abort", onAbort, { once: true });
         // 按 EmbeddingRequest 结构发送文本数组，并用请求 ID 匹配 Worker 响应。
         activeWorker.postMessage({ id, texts });
     });

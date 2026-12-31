@@ -10,6 +10,7 @@
  */
 
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -51,7 +52,7 @@ interface PromptPresetSelectorProps {
  * @param props 预设数据、选择状态及持久化操作回调。
  * @returns 预设选择器，以及打开时显示的管理对话框。
  */
-export function PromptPresetSelector({
+export const PromptPresetSelector = memo(function PromptPresetSelector({
   presetId,
   presets,
   disabled,
@@ -440,4 +441,4 @@ export function PromptPresetSelector({
         )}
     </>
   );
-}
+});

@@ -8,6 +8,7 @@
  * @X/Discord/✈️: 1936648485@qq.com ~~~~~~~~~~~~~~~~~~~~~~~ Blog：reallyrain.com
  * Copyright (c) 2026 by realrain, All Rights Reserved. 
  */
+import { memo } from "react";
 import { ShieldCheck, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -20,7 +21,7 @@ export interface ToolConfirmToggleProps {
 /**
  * Switches between confirmation-before-tool-execution and automatic execution.
  */
-export function ToolConfirmToggle({
+export const ToolConfirmToggle = memo(function ToolConfirmToggle({
   checked,
   disabled,
   onChange,
@@ -57,4 +58,4 @@ export function ToolConfirmToggle({
       {label}
     </button>
   );
-}
+});

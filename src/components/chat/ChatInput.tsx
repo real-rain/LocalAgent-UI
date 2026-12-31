@@ -10,6 +10,7 @@
  */
 
 import {
+  memo,
   useEffect,
   useRef,
   type ChangeEvent,
@@ -86,7 +87,7 @@ function resizeTextarea(textarea: HTMLTextAreaElement | null) {
 /**
  * 渲染消息输入框、文档上传入口、停止控制及知识库处理状态。
  */
-export function ChatInput({
+export const ChatInput = memo(function ChatInput({
   value,
   inputRef,
   placeholder,
@@ -241,4 +242,4 @@ export function ChatInput({
       )}
     </div>
   );
-}
+});
