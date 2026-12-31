@@ -11,18 +11,18 @@
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-    AlertTriangle,
-    Check,
-    ChevronDown,
-    Loader2,
-    Wrench,
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  Loader2,
+  Wrench,
 } from "lucide-react";
 import type { ToolCall } from "../../types/chat";
 
 interface ToolCallCardProps {
-    toolCall: ToolCall;
-    onApprove?: (toolCallId: string) => void;
-    onReject?: (toolCallId: string) => void;
+  toolCall: ToolCall;
+  onApprove?: (toolCallId: string) => void;
+  onReject?: (toolCallId: string) => void;
 }
 
 /**
@@ -31,140 +31,172 @@ interface ToolCallCardProps {
  * @returns 工具调用状态卡片。
  */
 export function ToolCallCard({
-    toolCall,
-    onApprove,
-    onReject,
+  toolCall,
+  onApprove,
+  onReject,
 }: ToolCallCardProps) {
-    const { i18n } = useTranslation();
-    const isChinese = i18n.resolvedLanguage?.startsWith("zh") ?? false;
-    const [isOpen, setIsOpen] = useState(true);
-    const [hasResponded, setHasResponded] = useState(false);
-    const hasRespondedRef = useRef(false);
-    const contentId = useId();
+  const { t } = useTranslation();
+  const [isOpen, setIsOpen] = useState(true);
+  const [hasResponded, setHasResponded] = useState(false);
+  const hasRespondedRef = useRef(false);
+  const contentId = useId();
 
-    const respond = (callback: (toolCallId: string) => void) => {
-        if (hasRespondedRef.current) return;
-        hasRespondedRef.current = true;
-        setHasResponded(true);
-        callback(toolCall.id);
-    };
+  const respond = (callback: (toolCallId: string) => void) => {
+    if (hasRespondedRef.current) return;
+    hasRespondedRef.current = true;
+    setHasResponded(true);
+    callback(toolCall.id);
+  };
 
-    let statusIcon;
-    let statusText: string;
-    let statusClassName: string;
+  let statusIcon;
+  let statusText: string;
+  let statusClassName: string;
+  let accentBorderClass: string;
 
-    switch (toolCall.status) {
-        case "pending":
-            statusIcon = <span className="size-2 rounded-full bg-zinc-400" aria-hidden="true" />;
-            statusText = toolCall.name;
-            statusClassName = "text-zinc-400";
-            break;
-        case "running":
-            statusIcon = <Loader2 className="size-4 animate-spin text-blue-500" aria-hidden="true" />;
-            statusText = `Executing ${toolCall.name}...`;
-            statusClassName = "text-sky-300";
-            break;
-        case "success":
-            statusIcon = <Check className="size-4 text-emerald-500" aria-hidden="true" />;
-            statusText = `Executed ${toolCall.name}`;
-            statusClassName = "text-emerald-300";
-            break;
-        case "awaiting_confirmation":
-            statusIcon = <span className="size-2 rounded-full bg-amber-500" aria-hidden="true" />;
-            statusText = `Confirmation required: ${toolCall.name}`;
-            statusClassName = "text-amber-300";
-            break;
-        case "tool_executing":
-            statusIcon = <Loader2 className="size-4 animate-spin text-blue-500" aria-hidden="true" />;
-            statusText = `Executing ${toolCall.name}...`;
-            statusClassName = "text-sky-300";
-            break;
-        case "executed":
-            statusIcon = <Check className="size-4 text-emerald-500" aria-hidden="true" />;
-            statusText = `Executed ${toolCall.name}`;
-            statusClassName = "text-emerald-300";
-            break;
-        case "failed":
-        case "error":
-            statusIcon = <AlertTriangle className="size-4 text-red-500" aria-hidden="true" />;
-            statusText = `Failed ${toolCall.name}`;
-            statusClassName = "text-red-300";
-            break;
-        case "rejected":
-            statusIcon = <AlertTriangle className="size-4 text-amber-500" aria-hidden="true" />;
-            statusText = `Rejected ${toolCall.name}`;
-            statusClassName = "text-amber-300";
-            break;
-    }
+  switch (toolCall.status) {
+    case "pending":
+      statusIcon = (
+        <span className="size-2 rounded-full bg-slate-400" aria-hidden="true" />
+      );
+      statusText = toolCall.name;
+      statusClassName = "text-slate-300";
+      accentBorderClass = "border-white/10";
+      break;
+    case "running":
+    case "tool_executing":
+      statusIcon = (
+        <Loader2
+          className="size-4 motion-safe:animate-spin text-sky-400"
+          aria-hidden="true"
+        />
+      );
+      statusText = t("chat.toolCall.executing", { name: toolCall.name });
+      statusClassName = "text-sky-300";
+      accentBorderClass = "border-sky-400/25";
+      break;
+    case "success":
+    case "executed":
+      statusIcon = (
+        <Check className="size-4 text-emerald-400" aria-hidden="true" />
+      );
+      statusText = t("chat.toolCall.executed", { name: toolCall.name });
+      statusClassName = "text-emerald-300";
+      accentBorderClass = "border-emerald-400/20";
+      break;
+    case "awaiting_confirmation":
+      statusIcon = (
+        <span
+          className="size-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]"
+          aria-hidden="true"
+        />
+      );
+      statusText = t("chat.toolCall.confirmationRequired", {
+        name: toolCall.name,
+      });
+      statusClassName = "text-amber-200";
+      accentBorderClass = "border-amber-400/30";
+      break;
+    case "failed":
+    case "error":
+      statusIcon = (
+        <AlertTriangle className="size-4 text-rose-400" aria-hidden="true" />
+      );
+      statusText = t("chat.toolCall.failed", { name: toolCall.name });
+      statusClassName = "text-rose-300";
+      accentBorderClass = "border-rose-400/25";
+      break;
+    case "rejected":
+      statusIcon = (
+        <AlertTriangle className="size-4 text-amber-400" aria-hidden="true" />
+      );
+      statusText = t("chat.toolCall.rejected", { name: toolCall.name });
+      statusClassName = "text-amber-300";
+      accentBorderClass = "border-amber-400/25";
+      break;
+  }
 
-    return (
-        <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950/80 font-mono text-xs shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
-            <div className="flex items-center gap-2 px-3 py-2">
-                <Wrench className="size-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
-                <span className={`flex min-w-0 flex-1 items-center gap-2 ${statusClassName}`}>
-                    {statusIcon}
-                    <span className="truncate">{statusText}</span>
-                </span>
-                <button
-                    type="button"
-                    className="rounded-md p-1 text-zinc-500 transition-colors hover:bg-zinc-800/80 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
-                    aria-label={isOpen ? "Collapse tool call details" : "Expand tool call details"}
-                    aria-expanded={isOpen}
-                    aria-controls={contentId}
-                    onClick={() => setIsOpen((open) => !open)}
-                >
-                    <ChevronDown
-                        className={`size-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
-                        aria-hidden="true"
-                    />
-                </button>
-            </div>
+  return (
+    <section
+      className={`liquid-glass-chamber overflow-hidden rounded-2xl font-mono text-xs ${accentBorderClass}`}
+    >
+      <div className="flex items-center gap-2.5 px-3.5 py-2.5">
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/[0.05] text-slate-400">
+          <Wrench className="size-3.5" aria-hidden="true" />
+        </span>
+        <span
+          className={`flex min-w-0 flex-1 items-center gap-2 ${statusClassName}`}
+        >
+          {statusIcon}
+          <span className="truncate font-medium">{statusText}</span>
+        </span>
+        <button
+          type="button"
+          className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
+          aria-label={
+            isOpen
+              ? t("chat.toolCall.collapseDetails")
+              : t("chat.toolCall.expandDetails")
+          }
+          aria-expanded={isOpen}
+          aria-controls={contentId}
+          onClick={() => setIsOpen((open) => !open)}
+        >
+          <ChevronDown
+            className={`size-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
 
-            {toolCall.status === "awaiting_confirmation" && onApprove && onReject && (
-                <div className="flex justify-end gap-2 border-t border-zinc-800/80 px-3 py-2">
-                    <button
-                        type="button"
-                        disabled={hasResponded}
-                        onClick={() => respond(onReject)}
-                        className="rounded-md border border-zinc-700/80 px-2.5 py-1.5 font-sans text-xs text-zinc-300 transition-colors hover:border-zinc-600 hover:bg-zinc-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
-                    >
-                        {isChinese ? "拒绝" : "Reject"}
-                    </button>
-                    <button
-                        type="button"
-                        disabled={hasResponded}
-                        onClick={() => respond(onApprove)}
-                        className="rounded-md bg-zinc-100 px-2.5 py-1.5 font-sans text-xs font-medium text-zinc-950 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        {isChinese ? "允许执行" : "Allow execution"}
-                    </button>
-                </div>
-            )}
+      {toolCall.status === "awaiting_confirmation" && onApprove && onReject && (
+        <div className="flex justify-end gap-2 border-t border-white/10 bg-amber-400/[0.04] px-3.5 py-2.5">
+          <button
+            type="button"
+            disabled={hasResponded}
+            onClick={() => respond(onReject)}
+            className="liquid-glass-pill cursor-pointer rounded-full px-3 py-1.5 font-sans text-xs font-medium text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {t("chat.toolCall.reject")}
+          </button>
+          <button
+            type="button"
+            disabled={hasResponded}
+            onClick={() => respond(onApprove)}
+            className="liquid-glass-cta cursor-pointer rounded-full px-3.5 py-1.5 font-sans text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {t("chat.toolCall.approve")}
+          </button>
+        </div>
+      )}
 
-            {isOpen && (
-                <div id={contentId} className="space-y-3 border-t border-zinc-800/80 p-3">
-                    <div className="space-y-1.5">
-                        <h3 className="font-semibold uppercase tracking-wider text-zinc-500">Arguments</h3>
-                        <pre className="overflow-x-auto whitespace-pre-wrap break-words">
-                            <code className="block rounded-lg border border-zinc-800/70 bg-zinc-900/80 p-2 text-xs text-zinc-200">
-                                {JSON.stringify(toolCall.arguments, null, 2)}
-                            </code>
-                        </pre>
-                    </div>
-                    <div className="space-y-1.5">
-                        <h3 className="font-semibold uppercase tracking-wider text-zinc-500">Result</h3>
-                        <pre className="overflow-x-auto whitespace-pre-wrap break-words">
-                            <code className="block rounded-lg border border-zinc-800/70 bg-zinc-900/80 p-2 text-xs text-zinc-200">
-                                {toolCall.result === undefined
-                                    ? "No result yet."
-                                    : JSON.stringify(toolCall.result, null, 2)}
-                            </code>
-                        </pre>
-                    </div>
-                </div>
-            )}
-        </section>
-    );
+      {isOpen && (
+        <div id={contentId} className="space-y-3 border-t border-white/10 p-3.5">
+          <div className="space-y-1.5">
+            <h3 className="font-sans text-[11px] font-medium text-slate-400">
+              {t("chat.toolCall.arguments")}
+            </h3>
+            <pre className="overflow-x-auto whitespace-pre-wrap break-words">
+              <code className="block rounded-xl border border-white/[0.08] bg-black/35 p-2.5 text-xs text-slate-200">
+                {JSON.stringify(toolCall.arguments, null, 2)}
+              </code>
+            </pre>
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="font-sans text-[11px] font-medium text-slate-400">
+              {t("chat.toolCall.result")}
+            </h3>
+            <pre className="overflow-x-auto whitespace-pre-wrap break-words">
+              <code className="block rounded-xl border border-white/[0.08] bg-black/35 p-2.5 text-xs text-slate-200">
+                {toolCall.result === undefined
+                  ? t("chat.toolCall.noResult")
+                  : JSON.stringify(toolCall.result, null, 2)}
+              </code>
+            </pre>
+          </div>
+        </div>
+      )}
+    </section>
+  );
 }
 
 export default ToolCallCard;

@@ -13,6 +13,7 @@ import { create } from "zustand";
 import {
   clearMessagesBySession,
   createSession,
+  deleteMessage as deleteMessageRecord,
   deleteSession as deleteSessionRecord,
   db,
   getAllSessions,
@@ -48,6 +49,7 @@ interface ChatState {
   ) => Promise<void>;
   deleteSession: (sessionId: string) => Promise<void>;
   addMessage: (message: Message) => Promise<void>;
+  deleteMessage: (messageId: string) => Promise<void>;
   addToolCall: (messageId: string, toolCall: ToolCall) => Promise<void>;
   claimToolCallId: (toolCallId: string) => boolean;
   updateToolCall: (
@@ -94,6 +96,7 @@ let activeStreamId: string | null = null;
 let activeStreamStartedAt: number | null = null;
 let activeStreamEngine: "ollama" | "webgpu" = "ollama";
 let activeStreamModel = "";
+let sessionSwitchSequence = 0;
 
 /**
  * 估算多语言文本的词元数量，用于显示响应吞吐量。
@@ -114,12 +117,12 @@ function estimateTokenCount(content: string): number {
 }
 
 /**
- * 按会话更新时间从近到远排序。
+ * 按会话更新时间从近到远排序（不可变返回新数组）。
  * @param sessions 要排序的会话记录。
- * @returns 按活动时间戳降序排列的原数组。
+ * @returns 按活动时间戳降序排列的新数组。
  */
 function sortSessions(sessions: Session[]): Session[] {
-  return sessions.sort((left, right) => right.updatedAt - left.updatedAt);
+  return [...sessions].sort((left, right) => right.updatedAt - left.updatedAt);
 }
 
 /**
@@ -311,14 +314,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
     await get().loadSessions();
   },
   /**
-   * 停止当前生成任务并加载选定会话的对话。
+   * 停止当前生成任务并加载选定会话的对话（通过序号防止快速切换竞态）。
    * @param sessionId 要切换到的会话 ID。
    * @returns 会话加载完成后兑现的 Promise。
    */
   switchSession: async (sessionId) => {
+    const requestSequence = ++sessionSwitchSequence;
     await get().stopGeneration();
     clearPendingStreamChunks();
     const messages = await getMessagesBySession(sessionId);
+    if (requestSequence !== sessionSwitchSequence) return;
     set({ currentSessionId: sessionId, messages, isStreaming: false });
   },
   /**
@@ -328,12 +333,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
    * @returns 新创建的会话。
    */
   createNewSession: async (model = "", settings = {}) => {
+    const requestSequence = ++sessionSwitchSequence;
     if (get().isStreaming) {
       await get().stopGeneration();
     }
     clearPendingStreamChunks();
 
-    const session = await createSession("新会话", model, settings);
+    const session = await createSession("", model, settings);
+    if (requestSequence !== sessionSwitchSequence) {
+      set((state) => ({ sessions: sortSessions([session, ...state.sessions]) }));
+      return session;
+    }
     set((state) => ({
       sessions: [session, ...state.sessions],
       currentSessionId: session.id,
@@ -405,6 +415,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set((state) => ({ messages: [...state.messages, messageToAdd] }));
     const updatedAt = await saveMessage(messageToAdd);
     updateSessionActivity(messageToAdd.sessionId, updatedAt);
+  },
+  deleteMessage: async (messageId) => {
+    set((state) => ({
+      messages: state.messages.filter((message) => message.id !== messageId),
+    }));
+    await deleteMessageRecord(messageId);
   },
   addToolCall: async (messageId, toolCall) => {
     let updatedMessage: Message | undefined;
@@ -480,7 +496,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         .trim()
         .replace(/\s+/g, " ")
         .slice(0, 24)
-        .trimEnd() || "New Chat";
+        .trimEnd() || "";
     const updatedAt = Date.now();
     await db.sessions.update(sessionId, {
       title: dynamicTitle,
@@ -533,7 +549,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (failedMessage) {
       const stoppedMessage: Message = {
         ...failedMessage,
-        status: "error",
+        status: "interrupted",
+        isThinking: false,
         toolCalls: failedMessage.toolCalls?.map((toolCall) =>
           toolCall.status === "awaiting_confirmation" ||
           toolCall.status === "tool_executing"
@@ -667,6 +684,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       ...message,
       ...(errorMessage ? { content: errorMessage } : {}),
       status: "error",
+      isThinking: false,
       performance: message.performance
         ? { ...message.performance, endTime: Date.now() }
         : undefined,
@@ -706,7 +724,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       sessions: sortSessions(
         state.sessions.map((session) =>
           session.id === currentSessionId
-            ? { ...session, title: "New Chat", updatedAt: Date.now() }
+            ? { ...session, title: "", updatedAt: Date.now() }
             : session,
         ),
       ),

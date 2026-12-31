@@ -14,6 +14,14 @@ import type { Message } from "../types/chat";
 const BOTTOM_THRESHOLD = 100;
 const SCROLL_INTERVAL = 100;
 
+function prefersReducedMotion(): boolean {
+    return (
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+}
+
 /**
  * 提供滚动控制；当滚动位置接近底部时自动跟随新消息。
  * @param messages 当前对话，用于检测新到达的流式内容。
@@ -24,8 +32,13 @@ export function useAutoScroll(messages: readonly Message[], isStreaming: boolean
     const scrollRef = useRef<HTMLDivElement>(null);
     const [isAtBottom, setIsAtBottom] = useState(true);
     const isAtBottomRef = useRef(true);
+    const isStreamingRef = useRef(isStreaming);
     const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const animationFrameRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        isStreamingRef.current = isStreaming;
+    }, [isStreaming]);
 
     const updateIsAtBottom = useCallback(() => {
         const element = scrollRef.current;
@@ -44,7 +57,10 @@ export function useAutoScroll(messages: readonly Message[], isStreaming: boolean
 
         isAtBottomRef.current = true;
         setIsAtBottom(true);
-        element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+        element.scrollTo({
+            top: element.scrollHeight,
+            behavior: prefersReducedMotion() ? "auto" : "smooth",
+        });
     }, []);
 
     useEffect(() => {
@@ -67,7 +83,13 @@ export function useAutoScroll(messages: readonly Message[], isStreaming: boolean
                 animationFrameRef.current = null;
                 const element = scrollRef.current;
                 if (element && isAtBottomRef.current) {
-                    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+                    element.scrollTo({
+                        top: element.scrollHeight,
+                        behavior:
+                            isStreamingRef.current || prefersReducedMotion()
+                                ? "auto"
+                                : "smooth",
+                    });
                 }
             });
         }, SCROLL_INTERVAL);

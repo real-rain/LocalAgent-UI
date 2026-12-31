@@ -1,5 +1,5 @@
 /*
- * @Description: 提供聊天文本输入、PDF/TXT 上传和本地知识库处理状态展示。
+ * @Description: 提供聊天文本输入、PDF/TXT 上传、停止生成和本地知识库处理状态展示。
  * @Author: realrain☔ 1936648485@qq.com
  * @Date: 2026-10-13 18:45:54
  * @LastEditors: realrain☔ 1936648485@qq.com
@@ -16,7 +16,7 @@ import {
   type FormEvent,
   type RefObject,
 } from "react";
-import { BookOpen, Paperclip, Send } from "lucide-react";
+import { ArrowUp, BookOpen, Paperclip, Square } from "lucide-react";
 
 /**
  * 聊天输入区域当前展示的本地知识库处理状态。
@@ -30,25 +30,6 @@ export type KnowledgeStatus =
   | "ready"
   | "retrieving";
 
-/**
- * 聊天输入组件的状态、展示文案与交互回调。
- *
- * @property value 当前输入框文本。
- * @property inputRef 聊天文本框引用，供父组件控制焦点。
- * @property placeholder 输入框占位文案。
- * @property disabled 是否禁用文本输入和提交。
- * @property canSend 当前是否允许提交消息。
- * @property uploadDisabled 是否禁用文件上传入口。
- * @property knowledgeStatus 当前知识库处理状态；null 时不显示状态提示。
- * @property knowledgeStatusText 知识库状态对应的本地化文案。
- * @property uploadLabel 上传按钮和文件控件的无障碍名称。
- * @property uploadTitle 上传按钮的提示文案。
- * @property messageLabel 文本输入框的无障碍标签。
- * @property sendLabel 发送按钮的无障碍名称与提示文案。
- * @property onChange 输入文本变化时调用的回调。
- * @property onSubmit 表单提交时调用的回调。
- * @property onUploadFile 选择 PDF/TXT 文件后调用的回调。
- */
 interface ChatInputProps {
   /** 当前输入框文本。 */
   value: string;
@@ -60,6 +41,10 @@ interface ChatInputProps {
   disabled: boolean;
   /** 当前是否允许提交消息。 */
   canSend: boolean;
+  /** 当前是否正在流式生成（显示停止按钮）。 */
+  isStreaming: boolean;
+  /** 停止按钮的无障碍名称与提示文案。 */
+  stopLabel: string;
   /** 是否禁用文件上传入口。 */
   uploadDisabled: boolean;
   /** 当前知识库处理状态；null 时不显示状态提示。 */
@@ -83,6 +68,8 @@ interface ChatInputProps {
   onChange: (value: string) => void;
   /** 表单提交时调用的回调。 */
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** 停止生成时调用的回调。 */
+  onStop: () => void;
   /** 选择 PDF/TXT 文件后调用的回调。 */
   onUploadFile: (file: File) => void;
   /** 打开本地知识库管理面板。 */
@@ -97,10 +84,7 @@ function resizeTextarea(textarea: HTMLTextAreaElement | null) {
 }
 
 /**
- * 渲染消息输入框、文档上传入口及知识库处理状态。
- *
- * @param props 输入框状态、展示文案和父组件提供的事件处理函数。
- * @returns 包含消息表单及可选知识库状态提示的 React 元素。
+ * 渲染消息输入框、文档上传入口、停止控制及知识库处理状态。
  */
 export function ChatInput({
   value,
@@ -108,6 +92,8 @@ export function ChatInput({
   placeholder,
   disabled,
   canSend,
+  isStreaming,
+  stopLabel,
   uploadDisabled,
   knowledgeStatus,
   knowledgeStatusText,
@@ -120,6 +106,7 @@ export function ChatInput({
   sendLabel,
   onChange,
   onSubmit,
+  onStop,
   onUploadFile,
   onOpenKnowledgeBase,
 }: ChatInputProps) {
@@ -130,11 +117,6 @@ export function ChatInput({
     resizeTextarea(textareaRef.current);
   }, [value]);
 
-  /**
-   * 将所选文件交给父组件处理，并清空控件以支持重复选择同一文件。
-   *
-   * @param event 文件选择控件的变更事件。
-   */
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     if (file) onUploadFile(file);
@@ -145,7 +127,7 @@ export function ChatInput({
     <div className="mx-auto w-full max-w-4xl">
       <form
         onSubmit={onSubmit}
-        className="flex items-end gap-2 rounded-2xl border border-zinc-800/80 bg-zinc-900/75 p-2 shadow-[0_16px_48px_rgba(0,0,0,0.28)] backdrop-blur-xl transition-all duration-200 focus-within:border-zinc-600 focus-within:ring-1 focus-within:ring-zinc-700"
+        className="liquid-glass-elevated flex items-end gap-2 rounded-[26px] p-2 transition-[border-color,box-shadow] duration-200 focus-within:border-sky-300/35 focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_0_0_3px_rgba(56,189,248,0.14),0_28px_72px_-16px_rgba(0,0,0,0.82)]"
       >
         <input
           ref={fileInputRef}
@@ -156,14 +138,14 @@ export function ChatInput({
           disabled={uploadDisabled}
           onChange={handleFileChange}
         />
-        <div className="flex shrink-0 items-center gap-1.5 self-end mb-2 pl-2">
+        <div className="mb-1 flex shrink-0 items-center gap-1 self-end pl-1">
           <button
             type="button"
             aria-label={uploadLabel}
             title={uploadTitle}
             disabled={uploadDisabled}
             onClick={() => fileInputRef.current?.click()}
-            className="grid size-10 shrink-0 place-items-center rounded-xl text-zinc-400 transition-colors hover:bg-zinc-800/80 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-slate-300 transition-colors hover:bg-white/[0.09] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Paperclip className="size-4" aria-hidden="true" />
           </button>
@@ -172,11 +154,14 @@ export function ChatInput({
             aria-label={knowledgeBaseLabel}
             title={knowledgeBaseTitle}
             onClick={onOpenKnowledgeBase}
-            className="relative grid size-10 shrink-0 place-items-center rounded-xl text-zinc-400 transition-colors hover:bg-zinc-800/80 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
+            className="relative grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-slate-300 transition-colors hover:bg-white/[0.09] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
           >
             <BookOpen className="size-4" aria-hidden="true" />
             {documentCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full border border-zinc-950 bg-violet-500 px-1 text-[9px] font-semibold leading-none text-white">
+              <span
+                aria-hidden="true"
+                className="absolute right-0.5 top-0.5 flex min-h-4 min-w-4 items-center justify-center rounded-full border border-[#0b101d] bg-sky-400 px-1 text-[10px] font-semibold leading-none tabular-nums text-slate-950 shadow-[0_0_10px_rgba(56,189,248,0.65)]"
+              >
                 {documentCount}
               </span>
             )}
@@ -187,6 +172,8 @@ export function ChatInput({
         </label>
         <textarea
           id="chat-input"
+          name="message"
+          autoComplete="off"
           ref={(textarea) => {
             textareaRef.current = textarea;
             inputRef.current = textarea;
@@ -203,35 +190,49 @@ export function ChatInput({
               !event.nativeEvent.isComposing
             ) {
               event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
+              if (!isStreaming) {
+                event.currentTarget.form?.requestSubmit();
+              }
             }
           }}
           placeholder={placeholder}
           rows={1}
           disabled={disabled}
-          className="min-h-[44px] max-h-[160px] min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2.5 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:ring-0 disabled:opacity-50"
+          className="min-h-[44px] max-h-[160px] min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2.5 text-sm leading-relaxed text-slate-100 placeholder:text-slate-400/80 focus:outline-none focus:ring-0 disabled:opacity-55"
         />
-        <div className="shrink-0 self-end mb-1.5 pr-2">
-          <button
-            type="submit"
-            aria-label={sendLabel}
-            title={sendLabel}
-            disabled={!canSend}
-            className="grid size-10 shrink-0 place-items-center rounded-xl bg-zinc-100 text-zinc-950 shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-600"
-          >
-            <Send className="size-4" aria-hidden="true" />
-          </button>
+        <div className="mb-1 shrink-0 self-end pr-1">
+          {isStreaming ? (
+            <button
+              type="button"
+              aria-label={stopLabel}
+              title={stopLabel}
+              onClick={onStop}
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-rose-300/40 bg-rose-500/25 text-rose-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_24px_-6px_rgba(244,63,94,0.55)] transition-[background-color,border-color,transform] hover:border-rose-300/65 hover:bg-rose-500/35 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+            >
+              <Square className="size-3.5 fill-current" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              aria-label={sendLabel}
+              title={sendLabel}
+              disabled={!canSend}
+              className="liquid-glass-cta grid size-10 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed disabled:!border-white/10 disabled:!bg-white/[0.06] disabled:!bg-none disabled:text-slate-500 disabled:!shadow-none"
+            >
+              <ArrowUp className="size-4 stroke-[2.25]" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </form>
       {knowledgeStatus && (
         <p
           role="status"
           aria-live="polite"
-          className="mt-2 flex items-center gap-2 px-2 text-xs text-zinc-400"
+          className="mt-2 flex items-center gap-2 px-3 text-xs text-sky-200/85"
         >
           {knowledgeStatus !== "ready" && (
             <span
-              className="size-2 animate-pulse rounded-full bg-indigo-300"
+              className="size-2 motion-safe:animate-pulse rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.85)]"
               aria-hidden="true"
             />
           )}

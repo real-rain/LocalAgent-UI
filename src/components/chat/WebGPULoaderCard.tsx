@@ -38,19 +38,19 @@ export function WebGPULoaderCard({
   );
 
   return (
-    <div className="flex min-h-[52vh] items-center justify-center px-4 py-8">
+    <div className="flex min-h-[54vh] items-center justify-center px-4 py-8">
       <section
-        aria-label="WebGPU 模型初始化"
-        className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-8"
+        aria-label={t("chat.webgpuInitLabel")}
+        className="liquid-glass-elevated relative w-full max-w-xl overflow-hidden rounded-3xl p-6 sm:p-8"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-indigo-400/8 blur-3xl"
+          className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-sky-400/14 blur-3xl"
         />
         <div className="relative">
-          <div className="mb-6 flex items-center gap-2 border-b border-zinc-800/80 pb-4">
-            <img src={logo} alt="" className="size-5" />
-            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-400">
+          <div className="mb-6 flex items-center gap-2.5 border-b border-white/10 pb-4">
+            <img src={logo} alt="" width={20} height={20} className="size-5" />
+            <span className="text-xs font-medium tracking-wide text-slate-300">
               {t("chat.runtimeMonitor")}
             </span>
           </div>
@@ -60,65 +60,69 @@ export function WebGPULoaderCard({
               {isLoading && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 animate-ping rounded-2xl bg-indigo-500/15"
+                  className="absolute inset-0 motion-safe:animate-ping rounded-2xl bg-sky-400/20"
                 />
               )}
-              <span className="absolute inset-0 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 shadow-[0_0_28px_rgba(99,102,241,0.2)]" />
+              <span className="absolute inset-0 rounded-2xl border border-sky-300/30 bg-sky-400/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_0_28px_rgba(56,189,248,0.2)]" />
               <Cpu
-                className={`relative size-5 text-indigo-300 ${isLoading ? "animate-pulse" : ""
-                  }`}
+                className={`relative size-5 text-sky-200 ${
+                  isLoading ? "motion-safe:animate-pulse" : ""
+                }`}
                 aria-hidden="true"
               />
               <Zap
-                className="absolute -right-1 -top-1 size-3.5 animate-pulse fill-indigo-300 text-indigo-300"
+                className="absolute -right-1 -top-1 size-3.5 motion-safe:animate-pulse fill-sky-300 text-sky-300"
                 aria-hidden="true"
               />
             </div>
             <div className="min-w-0 flex-1 pt-0.5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-indigo-300/80">
+              <p className="text-xs font-medium text-sky-300/90">
                 {t("chat.localInference")}
               </p>
-              <h2 className="mt-2 text-sm font-semibold tracking-wide text-zinc-100">
+              <h2 className="mt-1 text-base font-semibold tracking-tight text-slate-50">
                 {t("chat.acceleratedEngineInitializing")}
               </h2>
-              <p className="mt-1.5 break-words text-xs leading-5 text-zinc-400">
-                {progress || "Initializing WebGPU Engine..."}
+              <p className="mt-1.5 break-words text-xs leading-5 text-slate-300/80">
+                {progress || t("chat.waitingForRuntime")}
               </p>
             </div>
           </div>
 
           <div className="mt-7">
-            <div className="mb-2 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider">
-              <span className="text-zinc-500">{t("chat.modelDownload")}</span>
-              <span className="tabular-nums text-indigo-300">
+            <div className="mb-2 flex items-center justify-between text-xs font-medium">
+              <span className="text-slate-400">{t("chat.modelDownload")}</span>
+              <span className="tabular-nums text-sky-200">
                 {percentage.toFixed(0)}%
               </span>
             </div>
             <div
-              className="h-1.5 overflow-hidden rounded-full bg-zinc-800"
+              className="h-2 overflow-hidden rounded-full border border-white/10 bg-black/40 p-0.5"
               role="progressbar"
-              aria-label="WebGPU 模型加载进度"
+              aria-label={t("chat.webgpuProgressLabel")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={percentage}
             >
               <div
-                className="h-full rounded-full bg-indigo-500 transition-all duration-200"
+                className="h-full rounded-full bg-gradient-to-r from-sky-400 via-blue-400 to-indigo-400 shadow-[0_0_12px_rgba(56,189,248,0.65)] transition-[width] duration-200"
                 style={{ width: `${percentage}%` }}
               />
             </div>
-            <p className="mt-3 break-words font-mono text-[11px] leading-5 text-zinc-500">
+            <p className="mt-3 break-words font-mono text-[11px] leading-5 text-slate-400">
               {progress || t("chat.waitingForRuntime")}
             </p>
           </div>
 
           {error && (
-            <p role="alert" className="mt-4 text-xs text-red-300">
-              WebGPU 初始化失败：{error}
+            <p
+              role="alert"
+              className="mt-4 rounded-xl border border-rose-400/25 bg-rose-950/45 px-3 py-2 text-xs text-rose-200"
+            >
+              {t("chat.webgpuInitError", { detail: error })}
             </p>
           )}
 
-          <div className="mt-5 rounded-lg border border-zinc-800/80 bg-zinc-900/50 px-3 py-2.5 text-[11px] leading-5 text-zinc-400">
+          <div className="liquid-glass-chamber mt-5 rounded-xl px-3.5 py-2.5 text-xs leading-5 text-slate-300/85">
             {t("chat.firstLoadNote")}
           </div>
 
@@ -126,10 +130,10 @@ export function WebGPULoaderCard({
             type="button"
             onClick={onRetry}
             disabled={isLoading}
-            className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-indigo-400/30 bg-indigo-600 px-4 text-xs font-semibold tracking-wide text-white shadow-lg shadow-indigo-950/30 transition hover:border-indigo-300/50 hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 disabled:cursor-wait disabled:opacity-60"
+            className="liquid-glass-cta mt-5 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold tracking-wide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-wait disabled:opacity-60"
           >
             <Cpu
-              className={`size-4 ${isLoading ? "animate-spin" : ""}`}
+              className={`size-4 ${isLoading ? "motion-safe:animate-spin" : ""}`}
               aria-hidden="true"
             />
             {isLoading ? t("chat.initializingModel") : t("chat.retryWebgpu")}

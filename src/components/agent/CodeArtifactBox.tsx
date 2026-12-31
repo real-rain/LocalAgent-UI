@@ -15,23 +15,23 @@ import { useTranslation } from "react-i18next";
 import { wrapSandboxHtml } from "../../core/utils/sandboxTemplate";
 
 interface CodeArtifactBoxProps {
-    language: string;
-    code: string;
-    previewCode?: string;
-    title?: string;
-    initialView?: ArtifactTab;
-    onClose?: () => void;
+  language: string;
+  code: string;
+  previewCode?: string;
+  title?: string;
+  initialView?: ArtifactTab;
+  onClose?: () => void;
 }
 
 type ArtifactTab = "code" | "preview";
 
 const PREVIEW_LANGUAGES = new Set([
-    "html",
-    "svg",
-    "css",
-    "js",
-    "javascript",
-    "react",
+  "html",
+  "svg",
+  "css",
+  "js",
+  "javascript",
+  "react",
 ]);
 
 /**
@@ -40,192 +40,230 @@ const PREVIEW_LANGUAGES = new Set([
  * @returns 代码产物面板。
  */
 export function CodeArtifactBox({
-    language,
-    code,
-    previewCode,
-    title,
-    initialView = "code",
-    onClose,
+  language,
+  code,
+  previewCode,
+  title,
+  initialView = "code",
+  onClose,
 }: CodeArtifactBoxProps) {
-    const { t } = useTranslation();
-    const [activeTab, setActiveTab] = useState<ArtifactTab>(initialView);
-    const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
-    const [isFullscreen, setIsFullscreen] = useState(false);
-    const containerRef = useRef<HTMLDivElement>(null);
-    const supportsPreview = PREVIEW_LANGUAGES.has(language.toLowerCase());
-    const sandboxHtml = useMemo(
-        () => wrapSandboxHtml(previewCode ?? code, language),
-        [previewCode, code, language],
-    );
-    // 将语言别名映射为 highlight.js 支持的名称；找不到对应语法时使用自动识别。
-    const highlightedCode = useMemo(() => {
-        const normalizedLanguage =
-            language.toLowerCase() === "html" || language.toLowerCase() === "svg"
-                ? "xml"
-                : language.toLowerCase() === "js"
-                    ? "javascript"
-                    : language.toLowerCase();
-        try {
-            return hljs.getLanguage(normalizedLanguage)
-                ? hljs.highlight(code, {
-                    language: normalizedLanguage,
-                    ignoreIllegals: true,
-                }).value
-                : hljs.highlightAuto(code).value;
-        } catch {
-            return hljs.highlightAuto(code).value;
-        }
-    }, [code, language]);
+  const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<ArtifactTab>(initialView);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">(
+    "idle",
+  );
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const supportsPreview = PREVIEW_LANGUAGES.has(language.toLowerCase());
+  const sandboxHtml = useMemo(
+    () => wrapSandboxHtml(previewCode ?? code, language),
+    [previewCode, code, language],
+  );
+  // 将语言别名映射为 highlight.js 支持的名称；找不到对应语法时使用自动识别。
+  const highlightedCode = useMemo(() => {
+    const normalizedLanguage =
+      language.toLowerCase() === "html" || language.toLowerCase() === "svg"
+        ? "xml"
+        : language.toLowerCase() === "js"
+          ? "javascript"
+          : language.toLowerCase();
+    try {
+      return hljs.getLanguage(normalizedLanguage)
+        ? hljs.highlight(code, {
+            language: normalizedLanguage,
+            ignoreIllegals: true,
+          }).value
+        : hljs.highlightAuto(code).value;
+    } catch {
+      return hljs.highlightAuto(code).value;
+    }
+  }, [code, language]);
 
-    useEffect(() => {
-        function handleFullscreenChange() {
-            setIsFullscreen(document.fullscreenElement === containerRef.current);
-        }
+  useEffect(() => {
+    if (copyStatus !== "copied") return;
+    const timeout = window.setTimeout(() => setCopyStatus("idle"), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [copyStatus]);
 
-        document.addEventListener("fullscreenchange", handleFullscreenChange);
-        return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
-    }, []);
-
-    const handleToggleFullscreen = async () => {
-        if (!containerRef.current) return;
-        try {
-            if (!document.fullscreenElement) {
-                await containerRef.current.requestFullscreen();
-            } else {
-                await document.exitFullscreen();
-            }
-        } catch (err) {
-            console.error("Fullscreen error:", err);
-        }
-    };
-
-    async function copyCode() {
-        try {
-            await navigator.clipboard.writeText(code);
-            setCopyStatus("copied");
-            window.setTimeout(() => setCopyStatus("idle"), 2000);
-        } catch {
-            setCopyStatus("error");
-        }
+  useEffect(() => {
+    function handleFullscreenChange() {
+      setIsFullscreen(document.fullscreenElement === containerRef.current);
     }
 
-    const showingPreview = supportsPreview && activeTab === "preview";
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () =>
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
 
-    return (
-        <div
-            ref={containerRef}
-            className={`overflow-hidden border border-zinc-800/80 bg-zinc-950 text-left text-sm text-zinc-200 shadow-[0_20px_60px_rgba(0,0,0,0.45)] fullscreen:fixed fullscreen:inset-0 fullscreen:z-50 fullscreen:bg-zinc-950 ${isFullscreen ? "flex h-screen flex-col rounded-none" : "rounded-xl"}`}
-        >
-            <header className="flex min-h-11 items-center gap-3 border-b border-zinc-800/80 bg-zinc-900/80 px-3 py-2 backdrop-blur-xl">
-                <span className="shrink-0 rounded-md border border-zinc-700/70 bg-zinc-800/80 px-2 py-0.5 font-mono text-xs text-zinc-300">
-                    {language}
-                </span>
-                {title && (
-                    <span className="min-w-0 flex-1 truncate text-zinc-700 dark:text-zinc-300">
-                        {title}
-                    </span>
-                )}
-                <div className="ml-auto flex shrink-0 items-center gap-1">
-                    {showingPreview && (
-                        <button
-                            type="button"
-                            onClick={handleToggleFullscreen}
-                            className="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
-                            aria-label={isFullscreen ? t("common.exitFullscreen") : t("common.fullscreen")}
-                            title={isFullscreen ? t("common.exitFullscreen") : t("common.fullscreen")}
-                        >
-                            {isFullscreen ? (
-                                <Minimize2 className="size-3.5" aria-hidden="true" />
-                            ) : (
-                                <Maximize2 className="size-3.5" aria-hidden="true" />
-                            )}
-                        </button>
-                    )}
-                    {supportsPreview && (
-                        <div className="mr-1 flex rounded-lg border border-zinc-800/80 bg-zinc-900 p-0.5" role="tablist" aria-label={t("chat.artifactView")}>
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={activeTab === "code"}
-                                className={`rounded-md px-2 py-1 text-xs transition-colors ${activeTab === "code" ? "bg-zinc-800 text-zinc-100 shadow-sm" : "text-zinc-500 hover:text-zinc-200"}`}
-                                onClick={() => {
-                                    setActiveTab("code");
-                                    if (document.fullscreenElement === containerRef.current) {
-                                        void document.exitFullscreen().catch((error: unknown) => {
-                                            console.error("Unable to exit fullscreen for code preview.", error);
-                                        });
-                                    }
-                                }}
-                            >
-                                {t("chat.code")}
-                            </button>
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={activeTab === "preview"}
-                                className={`rounded-md px-2 py-1 text-xs transition-colors ${activeTab === "preview" ? "bg-zinc-800 text-zinc-100 shadow-sm" : "text-zinc-500 hover:text-zinc-200"}`}
-                                onClick={() => setActiveTab("preview")}
-                            >
-                                {t("chat.preview")}
-                            </button>
-                        </div>
-                    )}
-                    <button
-                        type="button"
-                        onClick={copyCode}
-                        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
-                        aria-label={copyStatus === "copied" ? t("chat.codeCopied") : t("chat.copyCode")}
-                    >
-                        {copyStatus === "copied" ? (
-                            <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                        ) : (
-                            <Copy className="size-3.5" aria-hidden="true" />
-                        )}
-                        {copyStatus === "copied" ? t("chat.codeCopied") : t("common.copy")}
-                    </button>
-                    {onClose && (
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="inline-flex items-center justify-center rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500"
-                            aria-label={t("common.close")}
-                            title={t("common.close")}
-                        >
-                            <X className="size-3.5" aria-hidden="true" />
-                        </button>
-                    )}
-                </div>
-            </header>
+  const handleToggleFullscreen = async () => {
+    if (!containerRef.current) return;
+    try {
+      if (!document.fullscreenElement) {
+        await containerRef.current.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (err) {
+      console.error("Fullscreen error:", err);
+    }
+  };
 
-            {copyStatus === "error" && (
-                <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300" role="alert">
-                    {t("chat.copyCodeError")}
-                </p>
-            )}
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("error");
+    }
+  }
 
-            {showingPreview ? (
-                <div className={`bg-white ${isFullscreen ? "min-h-0 flex-1" : ""}`}>
-                    <iframe
-                        key="preview-iframe"
-                        title={t("chat.previewTitle", {
-                            title: title ?? language,
-                        })}
-                        className={`w-full border-0 bg-white ${isFullscreen ? "h-full" : "h-[450px] rounded-b-lg"}`}
-                        srcDoc={sandboxHtml}
-                        sandbox="allow-scripts allow-modals"
-                    />
-                </div>
+  const showingPreview = supportsPreview && activeTab === "preview";
+
+  return (
+    <div
+      ref={containerRef}
+      className={`liquid-glass-elevated overflow-hidden text-left text-sm text-slate-100 ${
+        isFullscreen ? "flex h-screen flex-col rounded-none" : "rounded-2xl"
+      }`}
+    >
+      <header className="flex min-h-12 items-center gap-3 border-b border-white/10 bg-white/[0.04] px-3.5 py-2">
+        <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 font-mono text-xs text-sky-200">
+          {language}
+        </span>
+        {title && (
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-200">
+            {title}
+          </span>
+        )}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {showingPreview && (
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              className="inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/[0.09] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
+              aria-label={
+                isFullscreen ? t("common.exitFullscreen") : t("common.fullscreen")
+              }
+              title={
+                isFullscreen ? t("common.exitFullscreen") : t("common.fullscreen")
+              }
+            >
+              {isFullscreen ? (
+                <Minimize2 className="size-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="size-3.5" aria-hidden="true" />
+              )}
+            </button>
+          )}
+          {supportsPreview && (
+            <div
+              className="mr-0.5 flex rounded-full border border-white/12 bg-black/35 p-0.5"
+              role="tablist"
+              aria-label={t("chat.artifactView")}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "code"}
+                className={`cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 ${
+                  activeTab === "code"
+                    ? "bg-white/[0.15] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                    : "text-slate-400 hover:text-slate-100"
+                }`}
+                onClick={() => {
+                  setActiveTab("code");
+                  if (document.fullscreenElement === containerRef.current) {
+                    void document.exitFullscreen().catch((error: unknown) => {
+                      console.error(
+                        "Unable to exit fullscreen for code preview.",
+                        error,
+                      );
+                    });
+                  }
+                }}
+              >
+                {t("chat.code")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "preview"}
+                className={`cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 ${
+                  activeTab === "preview"
+                    ? "bg-white/[0.15] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                    : "text-slate-400 hover:text-slate-100"
+                }`}
+                onClick={() => setActiveTab("preview")}
+              >
+                {t("chat.preview")}
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => void copyCode()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs text-slate-200 transition-colors hover:bg-white/[0.11] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
+            aria-label={
+              copyStatus === "copied" ? t("chat.codeCopied") : t("chat.copyCode")
+            }
+          >
+            {copyStatus === "copied" ? (
+              <Check
+                className="size-3.5 text-emerald-400"
+                aria-hidden="true"
+              />
             ) : (
-                <pre className="m-0 overflow-x-auto whitespace-pre bg-zinc-950 p-4 text-sm leading-6 text-zinc-100">
-                    <code
-                        className={`hljs !block !bg-transparent !p-0 !text-inherit !text-sm !leading-6 language-${language.toLowerCase()}`}
-                        dangerouslySetInnerHTML={{ __html: highlightedCode }}
-                    >
-                    </code>
-                </pre>
+              <Copy className="size-3.5" aria-hidden="true" />
             )}
+            {copyStatus === "copied" ? t("chat.codeCopied") : t("common.copy")}
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/[0.09] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
+              aria-label={t("common.close")}
+              title={t("common.close")}
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
-    );
+      </header>
+
+      {copyStatus === "error" && (
+        <p
+          className="border-b border-rose-400/25 bg-rose-950/60 px-3.5 py-2 text-xs text-rose-200"
+          role="alert"
+        >
+          {t("chat.copyCodeError")}
+        </p>
+      )}
+
+      {showingPreview ? (
+        <div className={`bg-white ${isFullscreen ? "min-h-0 flex-1" : ""}`}>
+          <iframe
+            key="preview-iframe"
+            title={t("chat.previewTitle", {
+              title: title ?? language,
+            })}
+            className={`w-full border-0 bg-white ${
+              isFullscreen ? "h-full" : "h-[450px] rounded-b-2xl"
+            }`}
+            srcDoc={sandboxHtml}
+            sandbox="allow-scripts allow-modals"
+          />
+        </div>
+      ) : (
+        <pre className="m-0 overflow-x-auto whitespace-pre bg-[#060911]/85 p-4 text-sm leading-6 text-slate-100">
+          <code
+            className={`hljs !block !bg-transparent !p-0 !text-inherit !text-sm !leading-6 language-${language.toLowerCase()}`}
+            dangerouslySetInnerHTML={{ __html: highlightedCode }}
+          />
+        </pre>
+      )}
+    </div>
+  );
 }
 
 export default CodeArtifactBox;

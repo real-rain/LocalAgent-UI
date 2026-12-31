@@ -349,4 +349,56 @@ describe("local database workflows", () => {
         expect(await db.sessions.count()).toBe(0);
         expect(await db.messages.count()).toBe(0);
     });
+
+    it("preserves partial content as interrupted when stopGeneration is called", async () => {
+        vi.stubGlobal("window", {
+            setTimeout,
+            clearTimeout,
+            requestAnimationFrame: undefined,
+            cancelAnimationFrame: clearTimeout,
+        });
+        const session = await useChatStore.getState().createNewSession("model-a");
+        const message: Message = {
+            id: "stopped-message",
+            sessionId: session.id,
+            createdAt: Date.now(),
+            role: "assistant",
+            content: "",
+            status: "streaming",
+            isThinking: true,
+        };
+        await useChatStore.getState().addMessage(message);
+        useChatStore
+            .getState()
+            .startGeneration(new AbortController(), message.id);
+        useChatStore.getState().appendStreamChunk(message.id, {
+            type: "text_delta",
+            content: "Partial output before stop",
+        });
+
+        await useChatStore.getState().stopGeneration();
+
+        expect(await db.messages.get(message.id)).toMatchObject({
+            content: "Partial output before stop",
+            status: "interrupted",
+            isThinking: false,
+        });
+    });
+
+    it("deletes a single message from both store state and IndexedDB", async () => {
+        const session = await useChatStore.getState().createNewSession("model-a");
+        const message: Message = {
+            id: "failed-message",
+            sessionId: session.id,
+            createdAt: Date.now(),
+            role: "assistant",
+            content: "Request error",
+            status: "error",
+        };
+        await useChatStore.getState().addMessage(message);
+        await useChatStore.getState().deleteMessage(message.id);
+
+        expect(useChatStore.getState().messages).toEqual([]);
+        expect(await db.messages.get(message.id)).toBeUndefined();
+    });
 });

@@ -68,4 +68,35 @@ describe("OllamaProvider", () => {
       ).rejects.toThrow(`${status} ${statusText}: ${detail}`);
     },
   );
+
+  it("stops streaming when parser triggers runaway closing-tag guard", async () => {
+    const encoder = new TextEncoder();
+    const lines = [
+      JSON.stringify({ message: { content: "<think>step</think></think></think></think>ignored" } }),
+      JSON.stringify({ message: { content: "should never be yielded" } }),
+    ];
+    let index = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (index < lines.length) {
+          controller.enqueue(encoder.encode(`${lines[index++]}\n`));
+        } else {
+          controller.close();
+        }
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(stream, { status: 200 })),
+    );
+
+    const chunks = [];
+    for await (const chunk of new OllamaProvider().chatStream("model", [
+      { role: "user", content: "Hello" },
+    ])) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks).toEqual([{ type: "thought_delta", content: "step" }]);
+  });
 });

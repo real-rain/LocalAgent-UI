@@ -77,4 +77,23 @@ describe("tool registry", () => {
       vi.useRealTimers();
     }
   });
+
+  it("rethrows abort errors when caller cancels get_current_weather", async () => {
+    const weather = getTool("get_current_weather");
+    if (!weather) throw new Error("Weather tool is not registered.");
+    const controller = new AbortController();
+    const abortError = new DOMException("Aborted", "AbortError");
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(abortError);
+    controller.abort(abortError);
+
+    try {
+      await expect(
+        weather.execute({ city: "Beijing" }, { signal: controller.signal }),
+      ).rejects.toThrow("Aborted");
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
 });

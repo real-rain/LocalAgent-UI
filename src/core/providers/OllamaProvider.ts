@@ -138,7 +138,9 @@ export class OllamaProvider implements ChatProvider {
 
     try {
       while (true) {
+        if (signal?.aborted) break;
         const { value, done } = await reader.read();
+        if (signal?.aborted) break;
         buffer += decoder.decode(value, { stream: !done });
 
         // Ollama 每行输出一个 JSON 对象；末尾尚未完整的行留待下一块数据。
@@ -148,7 +150,10 @@ export class OllamaProvider implements ChatProvider {
           const data = readLine(line);
           if (!data) continue;
           for (const chunk of parseResponse(data)) yield chunk;
+          if (parser.shouldStop) break;
         }
+
+        if (parser.shouldStop) break;
 
         if (done) {
           streamDone = true;
@@ -156,7 +161,9 @@ export class OllamaProvider implements ChatProvider {
           if (data) {
             for (const chunk of parseResponse(data)) yield chunk;
           }
-          for (const chunk of parser.flush()) yield chunk;
+          if (!parser.shouldStop) {
+            for (const chunk of parser.flush()) yield chunk;
+          }
           break;
         }
       }

@@ -225,7 +225,8 @@ const tools: Tool[] = [
             `Weather code ${currentWeather.weathercode}`,
           source: "Open-Meteo",
         };
-      } catch {
+      } catch (cause) {
+        if (signal?.aborted) throw cause;
         return fallback;
       } finally {
         if (timeout !== undefined) clearTimeout(timeout);

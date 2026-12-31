@@ -292,6 +292,14 @@ export async function saveMessage(message: Message): Promise<number> {
 }
 
 /**
+ * 删除单条消息记录（例如在重试失败消息前清理旧的错误卡片）。
+ * @param messageId 要删除的消息 ID。
+ */
+export async function deleteMessage(messageId: string): Promise<void> {
+    await db.messages.delete(messageId);
+}
+
+/**
  * 删除会话中的所有消息并重置会话标题。
  * @param sessionId 要清空对话的会话 ID。
  * @returns 消息删除和标题重置提交后兑现的 Promise。
@@ -300,7 +308,7 @@ export async function clearMessagesBySession(sessionId: string): Promise<void> {
     await db.transaction("rw", db.sessions, db.messages, async () => {
         await db.messages.where("sessionId").equals(sessionId).delete();
         await db.sessions.update(sessionId, {
-            title: "New Chat",
+            title: "",
             updatedAt: Date.now(),
         });
     });
