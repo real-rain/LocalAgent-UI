@@ -15,6 +15,7 @@ import {
   isMermaidSourceComplete,
   normalizeMermaidSource,
 } from "./normalizeMermaidSource";
+import { sanitizeMermaidSvg } from "./sanitizeMermaidSvg";
 
 interface MermaidDiagramProps {
   source: string;
@@ -31,12 +32,14 @@ async function loadMermaid() {
       securityLevel: "strict" as const,
       theme: "dark" as const,
       themeVariables: {
-        background: "transparent",
+        background: "#090d16",
+        mainBkg: "#121c30",
         primaryColor: "#14223b",
         primaryBorderColor: "#38bdf8",
         primaryTextColor: "#f1f5fb",
         secondaryColor: "#111827",
         tertiaryColor: "#0c1220",
+        edgeLabelBackground: "#0d1424",
         lineColor: "#7dd3fc",
         textColor: "#e2e8f0",
       },
@@ -46,51 +49,6 @@ async function loadMermaid() {
     return module;
   });
   return mermaidInitialization;
-}
-
-const BLOCKED_SVG_TAGS = new Set([
-  "script",
-  "iframe",
-  "object",
-  "embed",
-  "audio",
-  "video",
-]);
-
-/**
- * 对 Mermaid 产出的 SVG 进行纵深净化，剥离脚本元素、内联事件属性及危险协议链接。
- */
-function sanitizeMermaidSvg(rawSvg: string): SVGElement | null {
-  const parsed = new DOMParser().parseFromString(rawSvg, "image/svg+xml");
-  const svg = parsed.documentElement;
-  if (!svg || svg.tagName.toLowerCase() !== "svg") return null;
-  if (parsed.querySelector("parsererror")) return null;
-
-  const elements = [svg, ...Array.from(svg.querySelectorAll("*"))];
-  for (const element of elements) {
-    if (BLOCKED_SVG_TAGS.has(element.tagName.toLowerCase())) {
-      element.remove();
-      continue;
-    }
-    for (const attr of Array.from(element.attributes)) {
-      const name = attr.name.toLowerCase();
-      const value = attr.value.trim().toLowerCase();
-      if (name.startsWith("on")) {
-        element.removeAttribute(attr.name);
-        continue;
-      }
-      if (
-        (name === "href" || name === "xlink:href" || name === "src") &&
-        (value.startsWith("javascript:") ||
-          value.startsWith("vbscript:") ||
-          value.startsWith("data:text/html"))
-      ) {
-        element.removeAttribute(attr.name);
-      }
-    }
-  }
-
-  return document.importNode(svg, true) as unknown as SVGElement;
 }
 
 function useDebouncedValue<T>(value: T, delay: number): T {
@@ -114,7 +72,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   isStreaming = false,
 }: MermaidDiagramProps) {
   const { t } = useTranslation();
-  const id = useRef(`mermaid-${useId().replace(/:/g, "")}`);
+  const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const renderSequenceRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const diagramRef = useRef<HTMLDivElement>(null);
   const debouncedSource = useDebouncedValue(source, 300);
@@ -141,11 +100,12 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     if (!chartCode) return;
 
     let isActive = true;
+    const renderId = `mermaid-${baseId}-${++renderSequenceRef.current}`;
     void (async () => {
       try {
         const module = await loadMermaid();
         const { svg: renderedSvg } = await module.default.render(
-          id.current,
+          renderId,
           chartCode,
         );
         if (!isActive) return;
@@ -204,7 +164,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
     return () => {
       isActive = false;
     };
-  }, [chartCode]);
+  }, [baseId, chartCode]);
 
   if (
     !isStreaming &&

@@ -61,4 +61,20 @@ describe("normalizeMermaidSource", () => {
             true,
         );
     });
+
+    it("normalizes gradient descent graph with LaTeX and <br/> line breaks", () => {
+        const source = String.raw`graph TD
+    A[开始: 初始化参数 $\theta$] --> B[计算当前位置的梯度 $\nabla J(\theta)$]
+    B --> C{梯度是否接近 0?}
+    C -- 是 (收敛) --> D[停止迭代, 输出最小值 $\theta$]
+    C -- 否 --> E[根据更新规则更新参数: <br/>$\theta = \theta - \eta \cdot \nabla J(\theta)$]
+    E --> B`;
+
+        const normalized = normalizeMermaidSource(source);
+        expect(normalized).toContain(`A["开始: 初始化参数 theta"]`);
+        expect(normalized).toContain(
+            `E["根据更新规则更新参数: <br/>theta = theta - eta cdot nabla J(theta)"]`,
+        );
+        expect(isMermaidSourceComplete(source)).toBe(true);
+    });
 });
